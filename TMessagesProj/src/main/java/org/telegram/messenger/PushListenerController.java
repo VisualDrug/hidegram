@@ -47,6 +47,9 @@ public class PushListenerController {
     private static CountDownLatch countDownLatch = new CountDownLatch(1);
 
     public static void sendRegistrationToServer(@PushType int pushType, String token) {
+        if (pushType == PUSH_TYPE_FIREBASE && token != null && !org.telegram.messenger.mod.ModPush.enabled()) {
+            return; // safegram: a token Firebase hands out while Google push is off is not used
+        }
         Utilities.stageQueue.postRunnable(() -> {
             ConnectionsManager.setRegId(token, pushType, SharedConfig.pushStringStatus);
             if (token == null) {
@@ -1814,7 +1817,7 @@ public class PushListenerController {
             Utilities.globalQueue.postRunnable(() -> {
                 try {
                     SharedConfig.pushStringGetTimeStart = SystemClock.elapsedRealtime();
-                    FirebaseApp.initializeApp(ApplicationLoader.applicationContext);
+                    org.telegram.messenger.mod.ModPush.initFirebase();
                     FirebaseMessaging.getInstance().getToken()
                             .addOnCompleteListener(task -> {
                                 SharedConfig.pushStringGetTimeEnd = SystemClock.elapsedRealtime();
@@ -1839,6 +1842,10 @@ public class PushListenerController {
 
         @Override
         public boolean hasServices() {
+            if (!org.telegram.messenger.mod.ModPush.enabled()) {
+                // safegram: Google push is an option, off by default; messages come through the background connection
+                return false;
+            }
             if (hasServices == null) {
                 try {
                     int resultCode = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ApplicationLoader.applicationContext);

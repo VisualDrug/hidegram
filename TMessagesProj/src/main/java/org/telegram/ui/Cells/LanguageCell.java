@@ -32,7 +32,7 @@ public class LanguageCell extends FrameLayout {
     public TextView textView2;
     private boolean needDivider;
     private LocaleController.LocaleInfo currentLocale;
-    private int marginStartDp = 62, marginEndDp = 23;
+    private int marginStartDp = org.telegram.messenger.mod.ModTheme.isMd3() ? 58 : 62, marginEndDp = org.telegram.messenger.mod.ModTheme.side(23);
 
     public LanguageCell(Context context) {
         super(context);
@@ -45,7 +45,7 @@ public class LanguageCell extends FrameLayout {
         radioButton = new RadioButton(context);
         radioButton.setSize(dp(20));
         ThemeBind.radioColors(radioButton, Theme.key_dialogRadioBackground, Theme.key_dialogRadioBackgroundChecked);
-        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, (LocaleController.isRTL ? 0 : 20), 0, (LocaleController.isRTL ? 20 : 0), 0));
+        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, (LocaleController.isRTL ? 0 : org.telegram.messenger.mod.ModTheme.side(20)), 0, (LocaleController.isRTL ? org.telegram.messenger.mod.ModTheme.side(20) : 0), 0));
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, Theme.key_dialogTextBlack);
@@ -61,7 +61,7 @@ public class LanguageCell extends FrameLayout {
         textView2.setSingleLine(true);
         textView2.setEllipsize(TextUtils.TruncateAt.END);
         textView2.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        addView(textView2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? marginEndDp : marginStartDp, 20, LocaleController.isRTL ? marginStartDp : marginEndDp, 0));
+        addView(textView2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? marginEndDp : marginStartDp, org.telegram.messenger.mod.ModTheme.isMd3() ? 18 : 20, LocaleController.isRTL ? marginStartDp : marginEndDp, 0));
     }
 
     @Override

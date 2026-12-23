@@ -72,7 +72,7 @@ dependencies {
     compileOnly 'org.checkerframework:checker-qual:2.5.2'
     compileOnly 'org.checkerframework:checker-compat-qual:2.5.0'
 
-    implementation 'com.google.android.gms:play-services-maps:18.1.0'
+    implementation 'org.osmdroid:osmdroid-android:6.1.20' // hidegram: OpenStreetMap maps instead of play-services-maps
     implementation 'com.google.android.gms:play-services-auth:20.4.0'
     implementation 'com.google.android.gms:play-services-vision:20.1.3'
     implementation 'com.google.android.gms:play-services-wearable:18.0.0'
@@ -98,7 +98,6 @@ dependencies {
     api platform('com.google.firebase:firebase-bom:34.19.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation "com.google.firebase:firebase-pnv"
-    implementation 'com.google.firebase:firebase-appindexing:20.0.0'
 
     implementation "io.noties.markwon:core:4.6.2"
     implementation "io.noties.markwon:ext-strikethrough:4.6.2"
@@ -158,9 +157,18 @@ android {
     defaultConfig {
         minSdk 23
 
+        // safegram: own api_id / api_hash live in local.properties (git-ignored), not in the source
+        buildConfigField "int", "SAFEGRAM_APP_ID", (getProps("SAFEGRAM_APP_ID") ?: "0")
+        buildConfigField "String", "SAFEGRAM_APP_HASH", "\"" + (getProps("SAFEGRAM_APP_HASH") ?: "") + "\""
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
+
+        // tgmod: arm64 only, to keep native build time down
+        ndk {
+            abiFilters "arm64-v8a"
+        }
 
         externalNativeBuild {
             cmake {
@@ -179,8 +187,8 @@ android {
             ndk.debugSymbolLevel = 'FULL'
             buildConfigField "String", "BUILD_VERSION_STRING", "\"" + APP_VERSION_NAME + "\""
             buildConfigField "String", "BETA_URL", "\"" + getProps("BETA_PRIVATE_URL") + "\""
-            buildConfigField "boolean", "DEBUG_VERSION", "true"
-            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "true"
+            buildConfigField "boolean", "DEBUG_VERSION", "false"
+            buildConfigField "boolean", "DEBUG_PRIVATE_VERSION", "false"
             buildConfigField "boolean", "BUNDLE", "false"
             buildConfigField "int", "VERSION_NUM", "0"
         }
@@ -265,7 +273,23 @@ def getProps(String propName) {
         return "";
     }
 }
-apply plugin: 'com.google.gms.google-services'
+// safegram: a build without own api_id / api_hash would only fail at login, so stop it here (never print the values)
+def safegramKeysError = {
+    def id = (getProps("SAFEGRAM_APP_ID") ?: "").trim()
+    def hash = (getProps("SAFEGRAM_APP_HASH") ?: "").trim()
+    if (!(id ==~ /[1-9]\d{0,8}/)) return "SAFEGRAM_APP_ID is missing or not a number"
+    if (!(hash ==~ /[0-9a-fA-F]{32}/)) return "SAFEGRAM_APP_HASH is missing or not 32 hex characters"
+    return null
+}()
+tasks.matching { it.name ==~ /generate.*BuildConfig/ }.configureEach {
+    doFirst {
+        if (safegramKeysError != null) {
+            throw new GradleException(safegramKeysError + ". Get your own pair at https://my.telegram.org and add SAFEGRAM_APP_ID=... and SAFEGRAM_APP_HASH=... to local.properties in the project root.")
+        }
+    }
+}
+
+// safegram: google-services plugin removed, so Telegram's Firebase project config is not packed into the APK
 
 task checkVisibility {
     doFirst {

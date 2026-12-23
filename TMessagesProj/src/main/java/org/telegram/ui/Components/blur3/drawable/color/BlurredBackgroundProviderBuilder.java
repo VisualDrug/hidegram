@@ -83,7 +83,12 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
 
     @Override
     public int getBackgroundColor() {
-        return get(backgroundColor, 0);
+        final int color = get(backgroundColor, 0);
+        // safegram: no glass, a translucent surface tint (alpha >= 50%) becomes solid; dim scrims (< 50%) stay as they are
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) && android.graphics.Color.alpha(color) >= 0x80) {
+            return androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0xFF);
+        }
+        return color;
     }
 
     @Override
@@ -98,12 +103,12 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
 
     @Override
     public float getStrokeWidthTop() {
-        return strokeWidthTop;
+        return flat() ? 0 : strokeWidthTop; // safegram: no glass rim
     }
 
     @Override
     public float getStrokeWidthBottom() {
-        return strokeWidthBottom;
+        return flat() ? 0 : strokeWidthBottom; // safegram: no glass rim
     }
 
     @Override
@@ -121,6 +126,10 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
         return shadowDy;
     }
 
+
+    private boolean flat() {
+        return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+    }
 
     public BlurredBackgroundProvider build() {
         return this;

@@ -137,7 +137,7 @@ public class TranslateController extends BaseController {
     }
 
     public static boolean isSummarizable(MessageObject messageObject) {
-        return (
+        return !org.telegram.messenger.mod.ModFeatures.aiDisabled() /* safegram */ && (
             messageObject != null &&
             messageObject.messageOwner != null &&
             messageObject.messageOwner.summary_from_language != null &&
@@ -1200,7 +1200,7 @@ public class TranslateController extends BaseController {
                 }
 
                 final String method = getMessagesController().config.translationsAutoEnabled.get();
-                if ("alternative".equals(method) || "system".equals(method)) {
+                if (false && ("alternative".equals(method) || "system".equals(method))) { // safegram: server translation only
                     final String toLanguage = pendingTranslation1.language;
                     for (int i = 0; i < pendingTranslation1.messageIds.size(); ++i) {
                         final int id = pendingTranslation1.messageIds.get(i);

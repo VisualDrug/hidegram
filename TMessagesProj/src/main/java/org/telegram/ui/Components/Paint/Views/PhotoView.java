@@ -167,6 +167,7 @@ public class PhotoView extends EntityView {
     public void segmentImage(Bitmap source) {
         if (segmentingLoaded || segmentingLoading || source == null) return;
         if (Build.VERSION.SDK_INT < 24) return;
+        if (org.telegram.messenger.mod.ModFeatures.aiDisabled()) return; // safegram: ML Kit segmentation
         SubjectSegmenter segmenter = SubjectSegmentation.getClient(new SubjectSegmenterOptions.Builder().enableForegroundBitmap().build());
         segmentingLoading = true;
         InputImage inputImage = InputImage.fromBitmap(source, orientation);

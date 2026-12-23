@@ -1663,9 +1663,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             this.initialTab = TAB_BOT_PREVIEWS;
         } else if (userInfo != null && userInfo.bot_info != null && userInfo.bot_info.has_preview_medias) {
             this.initialTab = TAB_STORIES;
-        } else if (main_tab instanceof TLRPC.TL_profileTabPosts && (userInfo != null && userInfo.stories_pinned_available || chatInfo != null && chatInfo.stories_pinned_available || isStoriesView())) {
+        } else if (main_tab instanceof TLRPC.TL_profileTabPosts && !org.telegram.messenger.mod.ModFeatures.storiesHidden() /* safegram */ && (userInfo != null && userInfo.stories_pinned_available || chatInfo != null && chatInfo.stories_pinned_available || isStoriesView())) {
             this.initialTab = TAB_STORIES;
-        } else if (main_tab instanceof TLRPC.TL_profileTabGifts && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
+        } else if (main_tab instanceof TLRPC.TL_profileTabGifts && !org.telegram.messenger.mod.ModFeatures.promosHidden() /* safegram */ && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             this.initialTab = TAB_GIFTS;
         } else if (main_tab instanceof TLRPC.TL_profileTabFiles && (hasMedia[1] == -1 || hasMedia[1] > 0)) {
             this.initialTab = TAB_FILES;
@@ -1677,9 +1677,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             this.initialTab = TAB_AUDIO;
         } else if (main_tab instanceof TLRPC.TL_profileTabVoice && (hasMedia[2] == -1 || hasMedia[2] > 0)) {
             this.initialTab = TAB_VOICE;
-        } else if (userInfo != null && userInfo.stories_pinned_available || chatInfo != null && chatInfo.stories_pinned_available || isStoriesView()) {
+        } else if (!org.telegram.messenger.mod.ModFeatures.storiesHidden() /* safegram */ && (userInfo != null && userInfo.stories_pinned_available || chatInfo != null && chatInfo.stories_pinned_available || isStoriesView())) {
             this.initialTab = getInitialTab();
-        } else if (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0) {
+        } else if (!org.telegram.messenger.mod.ModFeatures.promosHidden() /* safegram */ && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             this.initialTab = TAB_GIFTS;
         } else if (initialTab != -1 && topicId == 0) {
             this.initialTab = initialTab;
@@ -4199,6 +4199,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             initialTab = -1;
         }
         scrollSlidingTextTabStrip.animationDuration = 320;
+        scrollSlidingTextTabStrip.md3Chips = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
         scrollSlidingTextTabStrip.setColors(Theme.key_profile_tabSelectedLine, Theme.key_profile_tabSelectedText, Theme.key_profile_tabText, Theme.key_profile_tabSelector);
         scrollSlidingTextTabStrip.setUseMinimalWidth(true);
         scrollSlidingTextTabStrip.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate() {
@@ -6794,8 +6795,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         final TLRPC.User user = dialog_id <= 0 || profileActivity == null ? null : profileActivity.getMessagesController().getUser(dialog_id);
         boolean hasEditBotPreviews = user != null && user.bot && user.bot_has_main_app && user.bot_can_edit;
         boolean hasBotPreviews = user != null && user.bot && !user.bot_can_edit && (userInfo != null && userInfo.bot_info != null && userInfo.bot_info.has_preview_medias) && !hasEditBotPreviews;
-        boolean hasStories = (DialogObject.isUserDialog(dialog_id) || DialogObject.isChatDialog(dialog_id)) && !DialogObject.isEncryptedDialog(dialog_id) && (userInfo != null && userInfo.stories_pinned_available || info != null && info.stories_pinned_available || isStoriesView()) && includeStories();
-        boolean hasGifts = giftsContainer != null && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
+        boolean hasStories = (DialogObject.isUserDialog(dialog_id) || DialogObject.isChatDialog(dialog_id)) && !DialogObject.isEncryptedDialog(dialog_id) && (userInfo != null && userInfo.stories_pinned_available || info != null && info.stories_pinned_available || isStoriesView()) && includeStories() && !org.telegram.messenger.mod.ModFeatures.storiesHidden(); // safegram
+        boolean hasGifts = giftsContainer != null && !org.telegram.messenger.mod.ModFeatures.promosHidden() /* safegram */ && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
         final TLRPC.ProfileTab main_tab = info != null ? info.main_tab : userInfo != null ? userInfo.main_tab : null;
         int changed = 0;
         if (wasReordering != scrollSlidingTextTabStrip.isReordering()) {
@@ -7322,7 +7323,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             }
             updateProgressViewLayout(mediaPages[a]);
-            if (sections) {
+            // safegram: chat rows are edge to edge like the chat list, a card's inset would double theirs
+            if (sections && !(mediaPages[a].selectedType == TAB_SAVED_DIALOGS && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider))) {
                 mediaPages[a].listView.setSections(false);
             } else {
                 mediaPages[a].listView.disableSections();
@@ -9773,7 +9775,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            DialogCell cell = new DialogCell(null, mContext, false, true, profileActivity.getCurrentAccount(), resourcesProvider) {
+            DialogCell cell = new DialogCell(null, mContext, false, !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider), profileActivity.getCurrentAccount(), resourcesProvider) { // safegram: the chat list's row height
                 @Override
                 public boolean isForumCell() {
                     return false;
@@ -10007,7 +10009,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         @NonNull
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            DialogCell cell = new DialogCell(null, mContext, false, true, profileActivity.getCurrentAccount(), resourcesProvider) {
+            DialogCell cell = new DialogCell(null, mContext, false, !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider), profileActivity.getCurrentAccount(), resourcesProvider) { // safegram: the chat list's row height
                 @Override
                 public boolean isForumCell() {
                     return false;

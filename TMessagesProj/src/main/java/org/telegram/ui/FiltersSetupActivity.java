@@ -200,7 +200,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             textView.setSingleLine(true);
             textView.setEllipsize(TextUtils.TruncateAt.END);
             textView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 22, 10, 22, 0));
+            addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, org.telegram.messenger.mod.ModTheme.side(22), 10, org.telegram.messenger.mod.ModTheme.side(22), 0));
 
             valueTextView = new TextView(context);
             ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2);
@@ -210,7 +210,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             valueTextView.setSingleLine(true);
             valueTextView.setEllipsize(TextUtils.TruncateAt.END);
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 22, 35, 22, 0));
+            addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, org.telegram.messenger.mod.ModTheme.side(22), org.telegram.messenger.mod.ModTheme.subtitleTop(), org.telegram.messenger.mod.ModTheme.side(22), 0));
 
             addButton = new ProgressButton(context);
             addButton.setText(LocaleController.getString(R.string.Add));
@@ -218,7 +218,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             addButton.setProgressColor(Theme.getColor(Theme.key_featuredStickers_buttonProgress));
             addButton.setBackgroundRoundRect(Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButtonPressed));
             ThemeBind.selectorBackground(addButton, addButton.getBackground(), ThemeBind.of(Theme.key_featuredStickers_addButton), null);
-            addView(addButton, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.END, 0, 18, 14, 0));
+            addView(addButton, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT, 28, Gravity.TOP | Gravity.END, 0, 18, org.telegram.messenger.mod.ModTheme.isMd3() ? 16 : 14, 0));
         }
 
         @Override
@@ -288,7 +288,19 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             imageView.playAnimation();
             imageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(imageView, LayoutHelper.createFrame(90, 90, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 14, 0, 0));
+            if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: a tonal circle with the folders icon instead of the cardboard art
+                imageView.clearAnimationDrawable();
+                imageView.setImageResource(R.drawable.msg_folders);
+                imageView.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onSecondaryContainer(), PorterDuff.Mode.SRC_IN));
+                final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+                circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                circle.setColor(org.telegram.messenger.mod.Md3Palette.secondaryContainer());
+                imageView.setBackground(circle);
+            }
             imageView.setOnClickListener(v -> {
+                if (imageView.getAnimatedDrawable() == null) {
+                    return;
+                }
                 if (!imageView.isPlaying()) {
                     imageView.setProgress(0.0f);
                     imageView.playAnimation();
@@ -362,7 +374,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             ThemeBind.drawableColorFilter(this, drawable, Theme.key_stickers_menu, PorterDuff.Mode.MULTIPLY);
             textView.setRightDrawable(drawable);
             textView.setEmojiColor(Theme.getColor(Theme.key_featuredStickers_addButton, resourceProvider));
-            addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : 64, 10, LocaleController.isRTL ? 64 : 80, 0));
+            addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : 64, org.telegram.messenger.mod.ModTheme.isMd3() ? 12 : 10, LocaleController.isRTL ? 64 : 80, 0));
 
             valueTextView = new TextView(context);
             ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteGrayText2);
@@ -441,7 +453,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(org.telegram.messenger.mod.ModTheme.rowDp(50)), MeasureSpec.EXACTLY));
         }
 
         private ValueAnimator moveImageViewAnimator;
@@ -661,7 +673,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             for (int i = 0; i < suggestedFilters.size(); ++i) {
                 items.add(ItemInner.asSuggested(suggestedFilters.get(i)));
             }
-            if (listView != null) listView.forcedSections.add(AndroidUtilities.pack(start, items.size() - 1));
+            if (listView != null && !org.telegram.messenger.mod.ModTheme.isMd3()) listView.forcedSections.add(AndroidUtilities.pack(start, items.size() - 1));
             items.add(ItemInner.asShadow(null));
         }
         if (!dialogFilters.isEmpty()) {
@@ -676,7 +688,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
             }
             filtersSectionEnd = items.size();
 
-            if (listView != null) listView.forcedSections.add(AndroidUtilities.pack(filtersSectionStart, filtersSectionEnd - 1 + (dialogFilters.size() < getMessagesController().config.dialogFiltersLimitPremium.get() ? 1 : 0)));
+            if (listView != null && !org.telegram.messenger.mod.ModTheme.isMd3()) listView.forcedSections.add(AndroidUtilities.pack(filtersSectionStart, filtersSectionEnd - 1 + (dialogFilters.size() < getMessagesController().config.dialogFiltersLimitPremium.get() ? 1 : 0)));
         } else {
             filtersSectionStart = filtersSectionEnd = -1;
         }

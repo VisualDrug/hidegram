@@ -43,6 +43,7 @@ public class UItem extends AdapterWithDiffUtils.Item {
     public CharSequence animatedText;
     public String[] texts;
     public boolean accent, red, transparent, locked;
+    public boolean md3Circle; // safegram: a tonal circle around the button's icon
     public int spanCount = MAX_SPAN_COUNT;
     public int parentSpanCount;
 
@@ -704,6 +705,11 @@ public class UItem extends AdapterWithDiffUtils.Item {
 
     public UItem red() {
         this.red = true;
+        return this;
+    }
+
+    public UItem md3Circle() {
+        this.md3Circle = true;
         return this;
     }
 

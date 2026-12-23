@@ -54,7 +54,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     private android.graphics.ColorFilter appliedIconFilter;
     private Drawable appliedSelectorBackground;
 
-    int selectorRad = 12;
+    int selectorRad = org.telegram.messenger.mod.ModTheme.isMd3() ? 22 : 12; // safegram: follows the menu's corner
     boolean top;
     boolean bottom;
 

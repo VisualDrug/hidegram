@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">Español</string>
     <string name="English">Inglés</string>
     <string name="LanguageNameInEnglish">Spanish</string>
@@ -1258,18 +1258,6 @@
     <string name="PermissionDrawAboveOtherAppsTitle">Modo imagen en imagen</string>
     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Superposición del videochat</string>
     <!--Intro view-->
-    <string name="Page1Title">Telegram</string>
-    <string name="Page2Title">Rápido</string>
-    <string name="Page3Title">Gratuito</string>
-    <string name="Page4Title">Seguro</string>
-    <string name="Page5Title">Poderoso</string>
-    <string name="Page6Title">Basado en la nube</string>
-    <string name="Page1Message">La app de mensajería **más rápida**\ndel mundo. Es **gratis** y **segura**.</string>
-    <string name="Page2Message">**Telegram** entrega mensajes más\nrápido que cualquier otra aplicación.</string>
-    <string name="Page3Message">**Telegram** da almacenamiento gratuito e\nilimitado en la nube para chats y multimedia.</string>
-    <string name="Page4Message">**Telegram** mantiene tus mensajes\na salvo del ataque de hackers.</string>
-    <string name="Page5Message">**Telegram** no tiene límite de espacio\npara tus archivos multimedia y chats.</string>
-    <string name="Page6Message">**Telegram** te permite acceder a tus\nmensajes desde múltiples dispositivos.</string>
     <string name="StartMessaging">Empezar a chatear</string>
     <!--contacts shortcuts-->
     <string name="ContactShortcutMessage">Mensaje al %1$s</string>
@@ -1316,4 +1304,14 @@
     <string name="RemindDayYearAt">\'Recordar el\' d \'de\' MMM \'de\' yyyy \'a las\' HH:mm</string>
     <string name="BotsMenuTitle">Menu</string>
     <string name="Understood">👍 Entendido</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">Un cliente no oficial de Telegram\nque pone la privacidad primero.</string>
+    <string name="HidegramIntro2Title">Una contraseña por cuenta</string>
+    <string name="HidegramIntro2Text">Una cuenta con contraseña solo se abre con ella. También puedes ocultarla de la lista por completo.</string>
+    <string name="HidegramIntro3Title">Contraseña de pánico</string>
+    <string name="HidegramIntro3Text">Parece un desbloqueo normal, pero cierra la sesión de todas las cuentas con contraseña y borra la caché multimedia.</string>
+    <string name="HidegramIntro4Title">Modo fantasma</string>
+    <string name="HidegramIntro4Text">Lee sin enviar confirmaciones de lectura y no muestres cuándo estás en línea o escribiendo.</string>
+    <string name="HidegramIntro5Title">Sin anuncios</string>
+    <string name="HidegramIntro5Text">Los mensajes patrocinados están ocultos. De las fotos enviadas como archivo se eliminan la ubicación y los datos de la cámara.</string>
 </resources>

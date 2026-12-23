@@ -1808,7 +1808,7 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
             if (type == TYPE_FOLDERS) {
                 currentValue = MessagesController.getInstance(currentAccount).dialogFilters.size() - 1;
             } else if (type == TYPE_ACCOUNTS) {
-                currentValue = UserConfig.getActivatedAccountsCount();
+                currentValue = org.telegram.messenger.mod.AccountLock.visibleAccountCount(); // safegram: hidden accounts are not counted
             } else if (type == TYPE_PIN_DIALOGS) {
                 int pinnedCount = 0;
                 ArrayList<TLRPC.Dialog> dialogs = MessagesController.getInstance(currentAccount).getDialogs(0);

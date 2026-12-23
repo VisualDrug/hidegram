@@ -706,7 +706,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        if (backgroundDrawable != null) {
+        if (backgroundDrawable != null && !md3Chips) {
             if (rectT.set(1f) < 1) {
                 checkBoundsAndClipping();
             }
@@ -719,6 +719,28 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
         }
         super.dispatchDraw(canvas);
         canvas.restore();
+    }
+
+    /** safegram: a tonal pill per tab instead of the glass bar and its selector, like the folder chips. */
+    public boolean md3Chips;
+    private Paint md3ChipPaint;
+
+    private void drawMd3Chips(Canvas canvas) {
+        if (md3ChipPaint == null) {
+            md3ChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        final float l = indicatorX + indicatorXAnimationDx, r = l + indicatorWidth + indicatorWidthAnimationDx;
+        final float cy = getMeasuredHeight() / 2f, half = dp(16);
+        for (int i = 0; i < tabsContainer.getChildCount(); i++) {
+            final View tab = tabsContainer.getChildAt(i);
+            final float left = tabsContainer.getLeft() + tab.getLeft(), right = tabsContainer.getLeft() + tab.getRight();
+            // how much of the indicator is over this tab: 1 for the selected one, in between while switching
+            final float selected = r > l ? Math.max(0, Math.min(r, right) - Math.max(l, left)) / (r - l) : i == currentPosition ? 1f : 0f;
+            md3ChipPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh(),
+                    org.telegram.messenger.mod.Md3Palette.primaryContainer(), Math.min(1f, selected)));
+            md3ChipPaint.setAlpha((int) (255 * tabsContainer.getAlpha()));
+            canvas.drawRoundRect(left + dp(3), cy - half, right - dp(3), cy + half, half, half, md3ChipPaint);
+        }
     }
 
     private boolean isOpen = true;
@@ -745,7 +767,13 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         if (child == tabsContainer) {
+            if (md3Chips) {
+                drawMd3Chips(canvas);
+            }
             final boolean result = super.drawChild(canvas, child, drawingTime);
+            if (md3Chips) {
+                return result;
+            }
 
             final int height = getMeasuredHeight();
             float l = indicatorX + indicatorXAnimationDx;
@@ -764,12 +792,25 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
 //                (int) r,
 //                height
 //            );
-            selectorDrawable.setBounds(
-                getPaddingLeft() + (int) l + dp(4),
-                getPaddingTop() + dp(4),
-                getPaddingLeft() + (int) r - dp(4),
-                height - getPaddingBottom() - dp(4)
-            );
+            if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                // safegram: MD3 primary tabs, a 3dp indicator under the active label
+                final float rad = AndroidUtilities.dpf2(3);
+                selectorDrawable.setCornerRadii(new float[]{rad, rad, rad, rad, 0, 0, 0, 0});
+                selectorDrawable.setColor(org.telegram.messenger.mod.Md3Palette.primary());
+                selectorDrawable.setBounds(
+                    getPaddingLeft() + (int) l + dp(12),
+                    height - getPaddingBottom() - dp(3),
+                    getPaddingLeft() + (int) r - dp(12),
+                    height - getPaddingBottom()
+                );
+            } else {
+                selectorDrawable.setBounds(
+                    getPaddingLeft() + (int) l + dp(4),
+                    getPaddingTop() + dp(4),
+                    getPaddingLeft() + (int) r - dp(4),
+                    height - getPaddingBottom() - dp(4)
+                );
+            }
             selectorDrawable.draw(canvas);
             selectorDrawable.setAlpha(wasAlpha);
 

@@ -1395,7 +1395,7 @@ public class ItemOptions {
                 .setColorProvider(colorProvider)
                 .setPadding(dp(8))
                 .setHasPadding(true)
-                .setRadius(dp(12)));
+                .setRadius(dp(md3Radius(12))));
         }
         return this;
     }
@@ -1405,7 +1405,7 @@ public class ItemOptions {
         if (layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
             layout.setBackground(
                 new BlurringShader.StoryBlurDrawer(blurManager, layout, BlurringShader.StoryBlurDrawer.BLUR_TYPE_MENU_BACKGROUND)
-                    .makeDrawable(offsetX + ox + layout.getX(), offsetY + oy + layout.getY(), baseDrawable, dp(12))
+                    .makeDrawable(offsetX + ox + layout.getX(), offsetY + oy + layout.getY(), baseDrawable, dp(md3Radius(12)))
             );
         } else {
             for (int i = 0; i < layout.getChildCount(); ++i) {
@@ -1413,7 +1413,7 @@ public class ItemOptions {
                 if (child instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) {
                     child.setBackground(
                         new BlurringShader.StoryBlurDrawer(blurManager, child, BlurringShader.StoryBlurDrawer.BLUR_TYPE_MENU_BACKGROUND)
-                            .makeDrawable(offsetX + ox + layout.getX() + child.getX(), offsetY + oy + layout.getY() + child.getY(), baseDrawable, dp(12))
+                            .makeDrawable(offsetX + ox + layout.getX() + child.getX(), offsetY + oy + layout.getY() + child.getY(), baseDrawable, dp(md3Radius(12)))
                     );
                 }
             }
@@ -1466,10 +1466,15 @@ public class ItemOptions {
 
     private float offsetX, offsetY;
 
+    /** safegram: MD3 menus have 22dp outer corners, also on the glass. */
+    private static int md3Radius(int stock) {
+        return org.telegram.messenger.mod.ModTheme.isMd3() ? 22 : stock;
+    }
+
     public void setupSelectors() {
         if (layout == null) return;
         // [NEWS-ADS] The first and last items' ripples round as the menu does (its glass radius when one is set).
-        final int r = menuGlassRadius > 0 ? Math.round(menuGlassRadius / AndroidUtilities.density) : 12;
+        final int r = menuGlassRadius > 0 ? Math.round(menuGlassRadius / AndroidUtilities.density) : md3Radius(12);
 
         for (int j = 0; j < layout.getChildCount(); ++j) {
             View child = j == layout.getChildCount() - 1 ? lastLayout : layout.getChildAt(j);
@@ -1836,7 +1841,7 @@ public class ItemOptions {
             setGapBackgroundColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
             bindGapBackgroundColor(ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f));
             final BlurredBackgroundColorProvider glassColors = menuGlassColors != null ? menuGlassColors : BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider);
-            final int glassRadius = menuGlassRadius > 0 ? menuGlassRadius : dp(menuGlassColors != null ? 22 : 12);
+            final int glassRadius = menuGlassRadius > 0 ? menuGlassRadius : dp(menuGlassColors != null ? 22 : md3Radius(12));
             BlurredBackgroundDrawable bg = new BlurredBackgroundDrawableViewFactory(scrimBlur3SourceBitmap)
                 .create(layout, true)
                 .setColorProvider(glassColors)

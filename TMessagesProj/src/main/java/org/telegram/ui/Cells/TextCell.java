@@ -62,9 +62,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     private ImageView valueImageView;
     public int leftPadding;
     private boolean needDivider;
-    public int offsetFromImage = 71;
+    public int offsetFromImage = org.telegram.messenger.mod.ModTheme.isMd3() ? 66 : 71;
     public int heightDp = 50;
-    public int imageLeft = 21;
+    public int imageLeft = org.telegram.messenger.mod.ModTheme.side(21);
     private boolean inDialogs;
     private boolean prioritizeTitleOverValue;
     private Theme.ResourcesProvider resourcesProvider;
@@ -95,7 +95,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         super(context);
 
         this.resourcesProvider = resourcesProvider;
-        leftPadding = left;
+        leftPadding = org.telegram.messenger.mod.ModTheme.side(left); // safegram
 
         textView = new SimpleTextView(context);
         ThemeBind.textColor(textView, dialog ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -114,7 +114,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueTextView = new AnimatedTextView(context, false, true, true);
         ThemeBind.textColor(valueTextView, dialog ? Theme.key_dialogTextBlue2 : Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
         valueTextView.setPadding(0, dp(18), 0, dp(18));
-        valueTextView.setTextSize(dp(16));
+        valueTextView.setTextSize(dp(org.telegram.messenger.mod.ModTheme.valueSize()));
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
         valueTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         valueTextView.setTranslationY(dp(-2));
@@ -124,7 +124,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         valueSpoilersTextView.setEllipsizeByGradient(18, false);
         ThemeBind.textColor(valueSpoilersTextView, dialog ? Theme.key_dialogTextBlue2 : Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
         valueSpoilersTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
-        valueSpoilersTextView.setTextSize(16);
+        valueSpoilersTextView.setTextSize(org.telegram.messenger.mod.ModTheme.valueSize());
         valueSpoilersTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         valueSpoilersTextView.setVisibility(GONE);
         addView(valueSpoilersTextView);
@@ -141,7 +141,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         if (needCheck) {
             checkBox = new Switch(context, resourcesProvider);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-            addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+            addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(22), 0, org.telegram.messenger.mod.ModTheme.side(22), 0));
         }
 
         setFocusable(true);
@@ -185,7 +185,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
-        int height = dp(heightDp);
+        int height = dp(org.telegram.messenger.mod.ModTheme.rowDp(heightDp));
 
         if (lastWidth != 0 && lastWidth != width && valueText != null) {
             valueTextView.setText(TextUtils.ellipsize(valueText, valueTextView.getPaint(), AndroidUtilities.displaySize.x / 2.5f, TextUtils.TruncateAt.END), false);
@@ -194,19 +194,20 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
 
         int valueWidth;
         if (prioritizeTitleOverValue) {
-            textView.measure(MeasureSpec.makeMeasureSpec(width - dp(71 + leftPadding), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
-            subtitleView.measure(MeasureSpec.makeMeasureSpec(width - dp(71 + leftPadding), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
+            textView.measure(MeasureSpec.makeMeasureSpec(width - dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 + leftPadding : 71 + leftPadding), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
+            subtitleView.measure(MeasureSpec.makeMeasureSpec(width - dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 + leftPadding : 71 + leftPadding), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
             valueTextView.measure(MeasureSpec.makeMeasureSpec(width - dp(103 + leftPadding) - textView.getTextWidth(), LocaleController.isRTL ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
             valueSpoilersTextView.measure(MeasureSpec.makeMeasureSpec(width - dp(103 + leftPadding) - textView.getTextWidth(), LocaleController.isRTL ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
         } else {
             valueTextView.measure(MeasureSpec.makeMeasureSpec(width - dp(leftPadding), LocaleController.isRTL ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
             valueSpoilersTextView.measure(MeasureSpec.makeMeasureSpec(width - dp(leftPadding), LocaleController.isRTL ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
             valueWidth = Math.max(valueTextView.width(), valueSpoilersTextView.getTextWidth());
-            textView.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - dp(71 + leftPadding) - valueWidth), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
-            subtitleView.measure(MeasureSpec.makeMeasureSpec(width - dp(71 + leftPadding) - valueWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
+            textView.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 + leftPadding : 71 + leftPadding) - valueWidth), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
+            subtitleView.measure(MeasureSpec.makeMeasureSpec(width - dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 + leftPadding : 71 + leftPadding) - valueWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
         }
         if (imageView.getVisibility() == VISIBLE) {
-            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            imageView.measure(md3Circled ? MeasureSpec.makeMeasureSpec(dp(40), MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST),
+                md3Circled ? MeasureSpec.makeMeasureSpec(dp(40), MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
         }
         if (valueImageView.getVisibility() == VISIBLE) {
             valueImageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
@@ -256,12 +257,12 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         int width = right - left;
 
         int viewTop = (height - Math.max(valueSpoilersTextView.getTextHeight(), valueTextView.getTextHeight())) / 2 + 1;
-        int viewLeft = LocaleController.isRTL ? dp(leftPadding - 6) : width - valueTextView.getMeasuredWidth() - dp(leftPadding - 6);
+        int viewLeft = LocaleController.isRTL ? dp(org.telegram.messenger.mod.ModTheme.isMd3() ? leftPadding : leftPadding - 6) : width - valueTextView.getMeasuredWidth() - dp(org.telegram.messenger.mod.ModTheme.isMd3() ? leftPadding : leftPadding - 6);
         if (prioritizeTitleOverValue && !LocaleController.isRTL) {
             viewLeft = width - valueTextView.getMeasuredWidth() - dp(leftPadding);
         }
         valueTextView.layout(viewLeft, viewTop, viewLeft + valueTextView.getMeasuredWidth(), viewTop + valueTextView.getMeasuredHeight());
-        viewLeft = LocaleController.isRTL ? dp(leftPadding - 6) : width - valueSpoilersTextView.getMeasuredWidth() - dp(leftPadding - 6);
+        viewLeft = LocaleController.isRTL ? dp(org.telegram.messenger.mod.ModTheme.isMd3() ? leftPadding : leftPadding - 6) : width - valueSpoilersTextView.getMeasuredWidth() - dp(org.telegram.messenger.mod.ModTheme.isMd3() ? leftPadding : leftPadding - 6);
         valueSpoilersTextView.layout(viewLeft, viewTop, viewLeft + valueSpoilersTextView.getMeasuredWidth(), viewTop + valueSpoilersTextView.getMeasuredHeight());
 
         if (LocaleController.isRTL) {
@@ -282,17 +283,21 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         if (imageView.getVisibility() == VISIBLE) {
             viewTop = dp(heightDp > 50 ? 0 : 2) + (height - imageView.getMeasuredHeight()) / 2 - imageView.getPaddingTop() + dp(1);
             viewLeft = !LocaleController.isRTL ? dp(imageLeft) : width - imageView.getMeasuredWidth() - dp(imageLeft);
+            if (md3Circled) {
+                viewTop = (height - imageView.getMeasuredHeight()) / 2;
+                viewLeft = !LocaleController.isRTL ? dp(16) : width - imageView.getMeasuredWidth() - dp(16);
+            }
             imageView.layout(viewLeft, viewTop, viewLeft + imageView.getMeasuredWidth(), viewTop + imageView.getMeasuredHeight());
         }
 
         if (valueImageView.getVisibility() == VISIBLE) {
             viewTop = (height - valueImageView.getMeasuredHeight()) / 2 + dp(1);
-            viewLeft = LocaleController.isRTL ? dp(23) : width - valueImageView.getMeasuredWidth() - dp(23);
+            viewLeft = LocaleController.isRTL ? dp(org.telegram.messenger.mod.ModTheme.side(23)) : width - valueImageView.getMeasuredWidth() - dp(org.telegram.messenger.mod.ModTheme.side(23));
             valueImageView.layout(viewLeft, viewTop, viewLeft + valueImageView.getMeasuredWidth(), viewTop + valueImageView.getMeasuredHeight());
         }
         if (checkBox != null && checkBox.getVisibility() == VISIBLE) {
             viewTop = (height - checkBox.getMeasuredHeight()) / 2;
-            viewLeft = LocaleController.isRTL ? dp(22) : width - checkBox.getMeasuredWidth() - dp(22);
+            viewLeft = LocaleController.isRTL ? dp(org.telegram.messenger.mod.ModTheme.side(22)) : width - checkBox.getMeasuredWidth() - dp(org.telegram.messenger.mod.ModTheme.side(22));
             checkBox.layout(viewLeft, viewTop, viewLeft + checkBox.getMeasuredWidth(), viewTop + checkBox.getMeasuredHeight());
         }
     }
@@ -552,7 +557,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         if (checkBox == null) {
             checkBox = new Switch(getContext(), resourcesProvider);
             checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-            addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+            addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(22), 0, org.telegram.messenger.mod.ModTheme.side(22), 0));
         }
         if (checkBox != null) {
             checkBox.setVisibility(VISIBLE);
@@ -668,16 +673,46 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         offsetFromImage = getOffsetFromImage(true);
         imageView.setVisibility(VISIBLE);
         imageView.setPadding(dp(2), dp(2), dp(2), dp(2));
-        imageView.setTranslationX(dp(LocaleController.isRTL ? 0 : -3));
+        imageView.setTranslationX(dp(LocaleController.isRTL || org.telegram.messenger.mod.ModTheme.isMd3() ? 0 : -3));
         imageView.setImageResource(resId);
         iconKeyColors = false;
-        imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
+        imageView.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Palette.onPrimaryContainer() : Color.WHITE, PorterDuff.Mode.SRC_IN));
 
         final boolean border = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
         SettingsActivity.SettingCell.Background drawable = new SettingsActivity.SettingCell.Background();
         drawable.setColor(colorTop, colorBottom);
         drawable.setDrawBorder(border);
         imageView.setBackground(drawable);
+    }
+
+    private boolean md3Circled;
+
+    /** safegram: turns the tonal circle on, or takes it off a reused cell. */
+    public void setMd3IconCircle(boolean on) {
+        if (on) {
+            setMd3IconTone();
+        } else if (md3Circled) {
+            md3Circled = false;
+            imageView.setBackground(null);
+            requestLayout();
+        }
+    }
+
+    /** safegram: MD3 tonal circle in place of the colorful icon square. */
+    public void setMd3IconTone() {
+        if (!org.telegram.messenger.mod.ModTheme.isMd3()) {
+            return;
+        }
+        final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(org.telegram.messenger.mod.Md3Palette.primaryContainer());
+        imageView.setBackground(circle);
+        imageView.setPadding(0, 0, 0, 0);
+        imageView.setTranslationX(0);
+        md3Circled = true; // a 40dp circle on the avatar column, see onMeasure and onLayout
+        offsetFromImage = Math.max(offsetFromImage, 72); // the text lines up with the names next to the avatars
+        requestLayout();
+        imageView.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), PorterDuff.Mode.SRC_IN));
     }
 
     public void setTextAndCheck(CharSequence text, boolean checked, boolean divider) {
@@ -878,14 +913,14 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     protected int getDefaultImageLeft() {
-        return compactLayout ? 16 : 21;
+        return compactLayout ? 16 : org.telegram.messenger.mod.ModTheme.side(21);
     }
 
     protected int getOffsetFromImage(boolean colourful) {
         if (compactLayout) {
             return colourful ? 52 : 58;
         }
-        return colourful ? 65 : 71;
+        return org.telegram.messenger.mod.ModTheme.isMd3() ? (colourful ? 60 : 66) : (colourful ? 65 : 71);
     }
 
     @Override
@@ -1015,9 +1050,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
             paint.setAlpha((int) (255 * alpha));
             int cy = getMeasuredHeight() >> 1;
             AndroidUtilities.rectTmp.set(
-                getMeasuredWidth() - dp(21) - dp(loadingSize),
+                getMeasuredWidth() - dp(org.telegram.messenger.mod.ModTheme.side(21)) - dp(loadingSize),
                 cy - dp(3),
-                getMeasuredWidth() - dp(21),
+                getMeasuredWidth() - dp(org.telegram.messenger.mod.ModTheme.side(21)),
                 cy + dp(3)
             );
             if (LocaleController.isRTL) {

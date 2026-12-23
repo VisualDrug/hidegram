@@ -392,7 +392,7 @@ public class NotificationsController extends BaseController implements Notificat
                     systemNotificationManager.createNotificationChannel(new NotificationChannel(
                             channelId, "TON Connect", NotificationManager.IMPORTANCE_DEFAULT));
                 }
-                boolean hidePreview = AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter
+                boolean hidePreview = org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NEUTRAL_NOTIFICATIONS)
                         || !getAccountInstance().getNotificationsSettings().getBoolean("EnablePreviewAll", true);
                 String message = TextUtils.isEmpty(dapp) || hidePreview
                         ? LocaleController.getString(R.string.NotificationWalletTonConnectRequest)
@@ -568,7 +568,7 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 popupArray.add(0, messageObject);
             }
-            if (!popupArray.isEmpty() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
+            if (!popupArray.isEmpty() && !org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount)) {
                 AndroidUtilities.runOnUIThread(() -> {
                     popupReplyMessages = popupArray;
                     Intent popupIntent = new Intent(ApplicationLoader.applicationContext, PopupNotificationActivity.class);
@@ -1332,7 +1332,7 @@ public class NotificationsController extends BaseController implements Notificat
                 notifyCheck = isLast;
             }
 
-            if (!popupArrayAdd.isEmpty() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
+            if (!popupArrayAdd.isEmpty() && !org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount)) {
                 int popupFinal = popup;
                 AndroidUtilities.runOnUIThread(() -> {
                     popupMessages.addAll(0, popupArrayAdd);
@@ -1795,7 +1795,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (!UserConfig.getInstance(a).isClientActivated()) {
                 continue;
             }
-            if (!SharedConfig.showNotificationsForAllAccounts && UserConfig.selectedAccount != a) {
+            if (!SharedConfig.showNotificationsForAllAccounts && UserConfig.selectedAccount != a || org.telegram.messenger.mod.AccountLock.isHidden(a)) {
                 continue;
             }
 
@@ -1867,7 +1867,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public String getShortStringForMessage(MessageObject messageObject, String[] userName, boolean[] preview) {
-        if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
+        if (org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NEUTRAL_NOTIFICATIONS) || org.telegram.messenger.mod.ChatPrivacy.isLocked(currentAccount, messageObject.getDialogId())) {
             return LocaleController.getString(R.string.NotificationHiddenMessage);
         }
         long dialogId = messageObject.messageOwner.dialog_id;
@@ -2563,7 +2563,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private String getStringForMessage(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
-        if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
+        if (org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NEUTRAL_NOTIFICATIONS) || org.telegram.messenger.mod.ChatPrivacy.isLocked(currentAccount, messageObject.getDialogId())) {
             return LocaleController.getString(R.string.YouHaveNewMessage);
         }
         if (messageObject.isStoryPush || messageObject.isStoryMentionPush) {
@@ -3330,6 +3330,9 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private int getNotifyOverride(SharedPreferences preferences, long dialog_id, long topicId) {
+        if (org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, dialog_id)) {
+            return 2; // tgmod: hidden chats are always muted
+        }
         int notifyOverride = dialogsNotificationsFacade.getProperty(NotificationsSettingsFacade.PROPERTY_NOTIFY, dialog_id, topicId, -1);
         if (notifyOverride == 3) {
             int muteUntil = dialogsNotificationsFacade.getProperty(NotificationsSettingsFacade.PROPERTY_NOTIFY_UNTIL, dialog_id, topicId, 0);
@@ -3356,6 +3359,11 @@ public class NotificationsController extends BaseController implements Notificat
             }
             wearNotificationsIds.clear();
         });
+    }
+
+    /** safegram: re-posts this account's notification after it became hidden, so no name or text stays in the shade. */
+    public void refreshHiddenState() {
+        notificationsQueue.postRunnable(() -> showOrUpdateNotification(false));
     }
 
     private void dismissNotification() {
@@ -3669,7 +3677,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private boolean unsupportedNotificationShortcut() {
-        return Build.VERSION.SDK_INT < 29 || !SharedConfig.chatBubbles;
+        return Build.VERSION.SDK_INT < 29 || !SharedConfig.chatBubbles || org.telegram.messenger.mod.ModShortcuts.blocked(); // safegram
     }
 
     @SuppressLint("RestrictedApi")
@@ -3743,6 +3751,77 @@ public class NotificationsController extends BaseController implements Notificat
         return null;
     }
 
+    private static String neutralChatChannelName(boolean inApp) {
+        return inApp ? "Custom chat (in app)" : "Custom chat";
+    }
+
+    /** " (Account k)", k counting only accounts that are not hidden; empty when there is only one. */
+    private static String visibleAccountSuffix(int account) {
+        int count = 0, index = 0;
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated() && !org.telegram.messenger.mod.AccountLock.isMarkedHidden(a)) {
+                count++;
+                if (a == account) {
+                    index = count;
+                }
+            }
+        }
+        return count > 1 ? " (Account " + index + ")" : "";
+    }
+
+    /**
+     * safegram: makes Android's notification settings tell nothing about hidden accounts.
+     * Their groups and channels are deleted (they notify through the shared "Messages" channel); the groups
+     * of the other accounts are renamed; channels of single chats lose the chat name. Runs at start and
+     * whenever an account is locked, hidden or shown. Re-creating a group or channel with its id renames it.
+     */
+    public static void neutralizeSystemNames() {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        notificationsQueue.postRunnable(() -> {
+            try {
+                String[] groupKinds = {"channels", "groups", "private", "stories", "reactions", "other"};
+                for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                    if (!UserConfig.getInstance(a).isClientActivated()) {
+                        continue;
+                    }
+                    NotificationsController nc = getInstance(a); // also makes sure systemNotificationManager is set
+                    if (org.telegram.messenger.mod.AccountLock.isMarkedHidden(a)) {
+                        for (String kind : groupKinds) {
+                            systemNotificationManager.deleteNotificationChannelGroup(kind + a); // takes its channels along
+                        }
+                        String prefix = a + "channel_";
+                        for (NotificationChannel channel : systemNotificationManager.getNotificationChannels()) {
+                            if (channel.getId() != null && channel.getId().startsWith(prefix)) {
+                                systemNotificationManager.deleteNotificationChannel(channel.getId());
+                            }
+                        }
+                        nc.channelGroupsCreated = true;
+                    } else {
+                        nc.channelGroupsCreated = false;
+                        nc.ensureGroupsCreated();
+                    }
+                }
+                org.telegram.messenger.mod.ModNotifications.deleteOldChannels();
+                java.util.regex.Pattern chatChannel = java.util.regex.Pattern.compile("^\\d+channel_-?\\d+_-?\\d+$");
+                for (NotificationChannel channel : systemNotificationManager.getNotificationChannels()) {
+                    if (channel.getId() != null && chatChannel.matcher(channel.getId()).matches()
+                            && !LocaleController.getString(R.string.SecretChatName).contentEquals(channel.getName())) {
+                        String name = channel.getName() != null ? channel.getName().toString() : "";
+                        String neutral = neutralChatChannelName(false);
+                        if (!name.startsWith(neutral)) {
+                            channel.setName(neutral);
+                            systemNotificationManager.createNotificationChannel(channel);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
     @TargetApi(26)
     protected void ensureGroupsCreated() {
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
@@ -3807,45 +3886,17 @@ public class NotificationsController extends BaseController implements Notificat
             groupsCreated = true;
         }
         if (!channelGroupsCreated) {
-            List<NotificationChannelGroup> list = systemNotificationManager.getNotificationChannelGroups();
             String channelsId = "channels" + currentAccount;
             String groupsId = "groups" + currentAccount;
             String privateId = "private" + currentAccount;
             String storiesId = "stories" + currentAccount;
             String reactionsId = "reactions" + currentAccount;
             String otherId = "other" + currentAccount;
-            for (int a = 0, N = list.size(); a < N; a++) {
-                String id = list.get(a).getId();
-                if (channelsId != null && channelsId.equals(id)) {
-                    channelsId = null;
-                } else if (groupsId != null && groupsId.equals(id)) {
-                    groupsId = null;
-                } else if (storiesId != null && storiesId.equals(id)) {
-                    storiesId = null;
-                } else if (reactionsId != null && reactionsId.equals(id)) {
-                    reactionsId = null;
-                } else if (privateId != null && privateId.equals(id)) {
-                    privateId = null;
-                } else if (otherId != null && otherId.equals(id)) {
-                    otherId = null;
-                }
-                if (channelsId == null && storiesId == null && reactionsId == null && groupsId == null && privateId == null && otherId == null) {
-                    break;
-                }
-            }
-
-            if (channelsId != null || groupsId != null || reactionsId != null || storiesId != null || privateId != null || otherId != null) {
-                final TLRPC.User user = getMessagesController().getUser(getUserConfig().getClientUserId());
-                if (user == null) {
-                    getUserConfig().getCurrentUser();
-                }
-                String userName;
-                if (user != null) {
-                    userName = " (" + ContactsController.formatName(user.first_name, user.last_name) + ")";
-                } else {
-                    userName = "";
-                }
-
+            // safegram: groups are never named after the account, and hidden accounts have none
+            // (see validateChannelId). The number counts only the other accounts, so it shows no gap.
+            // Creating an existing group again renames it, so old names go away at start.
+            if (!org.telegram.messenger.mod.AccountLock.isMarkedHidden(currentAccount)) {
+                String userName = visibleAccountSuffix(currentAccount);
                 final ArrayList<NotificationChannelGroup> channelGroups = new ArrayList<>();
                 if (channelsId != null) {
                     channelGroups.add(new NotificationChannelGroup(channelsId, LocaleController.getString(R.string.NotificationsChannels) + userName));
@@ -3875,6 +3926,10 @@ public class NotificationsController extends BaseController implements Notificat
 
     @TargetApi(26)
     private String validateChannelId(long dialogId, long topicId, String name, long[] vibrationPattern, int ledColor, Uri sound, int importance, boolean isDefault, boolean isInApp, boolean isSilent, int type) {
+        if (org.telegram.messenger.mod.AccountLock.isMarkedHidden(currentAccount)) {
+            // safegram: a hidden account gets no channels or groups of its own in Android settings
+            return org.telegram.messenger.mod.ModNotifications.messagesChannel();
+        }
         ensureGroupsCreated();
 
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
@@ -4142,7 +4197,9 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 channelId = currentAccount + "channel_" + dialogId + "_" + Utilities.random.nextLong();
             }
-            NotificationChannel notificationChannel = new NotificationChannel(channelId, secretChat ? LocaleController.getString(R.string.SecretChatName) : name, importance);
+            // safegram: a chat's own channel is listed in Android settings, so it is not named after the chat
+            String channelName = secretChat ? LocaleController.getString(R.string.SecretChatName) : isDefault || isSilent ? name : neutralChatChannelName(isInApp);
+            NotificationChannel notificationChannel = new NotificationChannel(channelId, channelName, importance);
             notificationChannel.setGroup(groupId);
             if (ledColor != 0) {
                 notificationChannel.enableLights(true);
@@ -4178,7 +4235,19 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private void showOrUpdateNotification(boolean notifyAboutLast) {
-        if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
+        if (getUserConfig().isClientActivated() && org.telegram.messenger.mod.AccountLock.isHidden(currentAccount)
+                && !(pushMessages.isEmpty() && storyPushMessages.isEmpty())
+                && (SharedConfig.showNotificationsForAllAccounts || currentAccount == UserConfig.selectedAccount)
+                && org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.HIDDEN_ACCOUNT_NOTIFICATIONS)) {
+            // safegram: a hidden account only says that something came, without the account, chat or text
+            for (int a = 0; a < wearNotificationsIds.size(); a++) {
+                notificationManager.cancel(wearNotificationsIds.valueAt(a));
+            }
+            wearNotificationsIds.clear();
+            org.telegram.messenger.mod.ModNotifications.showHiddenAccount(notificationId, notifyAboutLast);
+            return;
+        }
+        if (!getUserConfig().isClientActivated() || org.telegram.messenger.mod.AccountLock.isHidden(currentAccount) || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
             dismissNotification();
             return;
         }
@@ -4324,7 +4393,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 chatName = UserObject.getUserName(user);
             }
-            boolean passcode = AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter;
+            boolean passcode = org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NEUTRAL_NOTIFICATIONS) || org.telegram.messenger.mod.ChatPrivacy.isLocked(currentAccount, dialog_id);
             final boolean allowSummary = !"samsung".equalsIgnoreCase(Build.MANUFACTURER);
             if (DialogObject.isEncryptedDialog(dialog_id) || allowSummary && pushDialogs.size() > 1 || passcode) {
                 if (passcode) {
@@ -4346,7 +4415,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             String detailText;
             if (allowSummary) {
-                if (UserConfig.getActivatedAccountsCount() > 1) {
+                if (org.telegram.messenger.mod.AccountLock.visibleAccountCount() > 1) { // safegram
                     if (pushDialogs.size() == 1) {
                         detailText = UserObject.getFirstName(getUserConfig().getCurrentUser());
                     } else {
@@ -4638,7 +4707,7 @@ public class NotificationsController extends BaseController implements Notificat
                         intent.putExtra("userId", userId);
                     }
                 }
-                if (AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter) {
+                if (org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NEUTRAL_NOTIFICATIONS) || org.telegram.messenger.mod.ChatPrivacy.isLocked(currentAccount, dialog_id)) {
                     photoPath = null;
                 } else {
                     if (pushDialogs.size() == 1 && Build.VERSION.SDK_INT < 28) {
@@ -4802,7 +4871,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             boolean hasCallback = false;
-            if (!AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter && lastMessageObject.getDialogId() == 777000) {
+            if (!org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) && lastMessageObject.getDialogId() == 777000) {
                 if (lastMessageObject.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) {
                     final TLRPC.TL_replyInlineMarkup replyInlineMarkup = (TLRPC.TL_replyInlineMarkup) lastMessageObject.messageOwner.reply_markup;
                     ArrayList<TL_keyboard.KeyboardInlineButtonRow> rows = replyInlineMarkup.rows;
@@ -4827,7 +4896,7 @@ public class NotificationsController extends BaseController implements Notificat
                 }
             }
 
-            if (!hasCallback && Build.VERSION.SDK_INT < 24 && SharedConfig.passcodeHash.length() == 0 && hasMessagesToReply()) {
+            if (!hasCallback && Build.VERSION.SDK_INT < 24 && !org.telegram.messenger.mod.AccountLock.hasLock(currentAccount) && hasMessagesToReply()) {
                 Intent replyIntent = new Intent(ApplicationLoader.applicationContext, PopupReplyReceiver.class);
                 replyIntent.putExtra("currentAccount", currentAccount);
                 if (Build.VERSION.SDK_INT <= 19) {
@@ -4992,9 +5061,9 @@ public class NotificationsController extends BaseController implements Notificat
         }
 
         long selfUserId = getUserConfig().getClientUserId();
-        boolean waitingForPasscode = AndroidUtilities.needShowPasscode() || SharedConfig.isWaitingForPasscodeEnter;
-        boolean passcode = SharedConfig.passcodeHash.length() > 0;
-        FileLog.d("showExtraNotifications: passcode="+passcode+" waitingForPasscode=" + waitingForPasscode + " selfUserId=" + selfUserId + " useSummaryNotification=" + useSummaryNotification);
+        boolean waitingForPasscodeAll = org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NEUTRAL_NOTIFICATIONS);
+        boolean passcode = org.telegram.messenger.mod.AccountLock.hasLock(currentAccount);
+        FileLog.d("showExtraNotifications: passcode="+passcode+" waitingForPasscode=" + waitingForPasscodeAll + " selfUserId=" + selfUserId + " useSummaryNotification=" + useSummaryNotification);
 
         int maxCount = 7;
         LongSparseArray<Person> personCache = new LongSparseArray<>();
@@ -5004,6 +5073,8 @@ public class NotificationsController extends BaseController implements Notificat
                 break;
             }
             final DialogKey dialogKey = sortedDialogs.get(b);
+            // safegram: a locked chat notifies like the app lock does: no name, photo or text
+            final boolean waitingForPasscode = waitingForPasscodeAll || org.telegram.messenger.mod.ChatPrivacy.isLocked(currentAccount, dialogKey.dialogId);
             final long dialogId;
             final long topicId;
             int maxId;
@@ -5216,7 +5287,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             NotificationCompat.Action wearReplyAction = null;
 
-            if ((!isChannel || isSupergroup) && canReply && !SharedConfig.isWaitingForPasscodeEnter && selfUserId != dialogId && !UserObject.isReplyUser(dialogId) && MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(dialogId) <= 0) {
+            if ((!isChannel || isSupergroup) && canReply && !org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount) && selfUserId != dialogId && !UserObject.isReplyUser(dialogId) && MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(dialogId) <= 0) {
                 Intent replyIntent = new Intent(ApplicationLoader.applicationContext, WearReplyReceiver.class);
                 replyIntent.putExtra("dialog_id", dialogId);
                 replyIntent.putExtra("max_id", maxId);
@@ -5746,7 +5817,7 @@ public class NotificationsController extends BaseController implements Notificat
                 builder.setLargeIcon(avatarBitmap);
             }
 
-            if (!AndroidUtilities.needShowPasscode(false) && !SharedConfig.isWaitingForPasscodeEnter) {
+            if (!org.telegram.messenger.mod.AccountLock.hidesContent(currentAccount)) {
                 if (rows != null) {
                     for (int r = 0, rc = rows.size(); r < rc; r++) {
                         TL_keyboard.KeyboardInlineButtonRow row = rows.get(r);

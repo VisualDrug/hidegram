@@ -149,7 +149,7 @@ public class HomeScreen extends Screen
 
     private Template buildNotificationsTemplate() {
         Map<Long, ArrayList<MessageObject>> grouped = collectUnreadDuringDrive();
-        if (grouped.isEmpty()) {
+        if (grouped.isEmpty() || org.telegram.messenger.mod.AccountLock.anyLocked()) { // safegram: no messages in the car while any account is locked
             return new MessageTemplate.Builder(LocaleController.getString(R.string.NoNewCarMessages))
                     .build();
         }
@@ -283,6 +283,9 @@ public class HomeScreen extends Screen
 
     private Template buildMusicTemplate() {
         TelegramMediaSession session = TelegramMediaSession.getInstance(getCarContext().getApplicationContext());
+        if (session.isPasscodeLocked()) { // safegram: chat names of a hidden account must not reach the car
+            return new MessageTemplate.Builder(LocaleController.getString(R.string.NoCarMusic)).build();
+        }
         if (!session.isChatsLoaded()) {
             if (!musicLoadKicked) {
                 musicLoadKicked = true;

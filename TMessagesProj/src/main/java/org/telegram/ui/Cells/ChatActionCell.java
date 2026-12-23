@@ -4071,7 +4071,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
             if (s != 1) {
                 canvas.scale(s, s, rect.centerX(), rect.centerY());
             }
-            Arrays.fill(botButtonRadii, dp(Math.min(6.75f, SharedConfig.bubbleRadius)));
+            Arrays.fill(botButtonRadii, dp(Math.min(org.telegram.messenger.mod.ModTheme.isMd3() ? 8f : 6.75f, SharedConfig.bubbleRadius)));
             if (button.hasPositionFlag(MessageObject.POSITION_FLAG_LEFT | MessageObject.POSITION_FLAG_BOTTOM)) {
                 botButtonRadii[6] = botButtonRadii[7] = dp(SharedConfig.bubbleRadius);
             }

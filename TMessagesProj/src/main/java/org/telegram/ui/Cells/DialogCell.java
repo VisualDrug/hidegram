@@ -170,9 +170,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private boolean drawCommunityAvatar;
     private boolean isShareToStoryCell;
     public ShareDialogCell.RepostStoryDrawable repostStoryDrawable;
-    public int avatarStart = 11;
-    public int messagePaddingStart = 72;
-    public int heightDefault = 70;
+    public int avatarStart = org.telegram.messenger.mod.ModTheme.isMd3() ? 16 : 11; // safegram: 16dp like the search pill and the tabs
+    public int messagePaddingStart = org.telegram.messenger.mod.ModTheme.isMd3() ? 80 : 72;
+    private final int avatarSize = org.telegram.messenger.mod.ModTheme.isMd3() ? 56 : 52; // hidegram: 56dp avatar, 12dp to the text
+    private boolean md3Loud; // hidegram: unread and not muted, drawn stronger than the other rows
+    public int heightDefault = org.telegram.messenger.mod.ModTheme.isMd3() ? 72 : 70; // safegram: MD3 two-line item
     public int heightThreeLines = 76;
     public int addHeightForTags = 3;
     public int addForumHeightForTags = 11;
@@ -643,6 +645,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private float reorderIconProgress;
     private boolean drawReorder;
     private boolean drawPinBackground;
+    private Drawable md3Pin;
+    private int md3TimeRight;
     private boolean drawPin;
     private boolean drawPinForced;
     private int pinTop;
@@ -756,7 +760,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         Theme.createDialogsResources(context);
         drawMonoforumAvatar = false;
         drawCommunityAvatar = false;
-        avatarImage.setRoundRadius(dp(26));
+        avatarImage.setRoundRadius(dp(28));
         for (int i = 0; i < thumbImage.length; ++i) {
             thumbImage[i] = new ImageReceiver(this);
             thumbImage[i].ignoreNotifications = true;
@@ -1296,6 +1300,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private static final float BADGE_DRAWABLE_SIZE = 16;
     private static final float BADGE_DRAWABLE_OFFSET = (BADGE_SIZE - BADGE_DRAWABLE_SIZE) / 2f;
 
+    private boolean isLockedPreview() {
+        return org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, currentDialogId)
+                || message != null && org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, message.getDialogId());
+    }
+
     public void buildLayout() {
         if (isTransitionSupport) {
             return;
@@ -1331,6 +1340,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             paintIndex = 0;
             thumbSize = 19;
         }
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            Theme.dialogs_namePaint[paintIndex].setTextSize(dp(org.telegram.messenger.mod.Md3Shape.CHAT_NAME));
+            Theme.dialogs_nameEncryptedPaint[paintIndex].setTextSize(dp(org.telegram.messenger.mod.Md3Shape.CHAT_NAME));
+            Theme.dialogs_messagePaint[paintIndex].setTextSize(dp(org.telegram.messenger.mod.Md3Shape.CHAT_PREVIEW));
+            Theme.dialogs_messagePrintingPaint[paintIndex].setTextSize(dp(org.telegram.messenger.mod.Md3Shape.CHAT_PREVIEW));
+        }
+
+        md3Loud = isMd3Loud();
+        Theme.dialogs_namePaint[paintIndex].setTypeface(nameTypeface());
 
         currentDialogFolderDialogsCount = 0;
         CharSequence nameString = "";
@@ -2254,6 +2272,23 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             }
 
+            // safegram: no last message, draft or sender of a locked chat until it is unlocked
+            if (isLockedPreview()) {
+                boolean folder = currentDialogFolderId != 0;
+                if (!folder || useForceThreeLines || SharedConfig.useThreeLinesLayout) {
+                    messageString = "Locked chat";
+                    buttonString = null;
+                    printingStringType = -1;
+                    typingString = "";
+                    typingLayout = null;
+                    thumbsCount = 0;
+                    currentMessagePaint = Theme.dialogs_messagePaint[paintIndex];
+                    if (!folder) {
+                        messageNameString = null;
+                    }
+                }
+            }
+
             if (titleOverride != null) {
                 nameString = titleOverride;
             } else if (currentDialogFolderId != 0) {
@@ -2327,11 +2362,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             final TextPaint tp = getTimeTextPaint();
             timeWidth = (int) Math.ceil(tp.measureText(timeString));
             timeLayout = new StaticLayout(timeString, tp, timeWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
-            timeWidth += dp(getIsPinned() ? 24 : 0);
+            final boolean md3Time = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+            timeWidth += dp(getIsPinned() && !md3Time ? 24 : 0); // safegram: in MD3 the pin sits under the time
+            final int timeMargin = dp(md3Time ? 16 : 15);
             if (!LocaleController.isRTL) {
-                timeLeft = getMeasuredWidth() - dp(15) - timeWidth;
+                timeLeft = getMeasuredWidth() - timeMargin - timeWidth;
             } else {
-                timeLeft = dp(15);
+                timeLeft = timeMargin;
             }
         } else {
             timeWidth = 0;
@@ -2339,6 +2376,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             timeLeft = 0;
         }
 
+        md3TimeRight = timeLeft + timeWidth;
         int timeLeftOffset = 0;
         if (drawLock2()) {
             if (LocaleController.isRTL) {
@@ -2526,14 +2564,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
             if (LocaleController.isRTL) {
                 buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(22);
-                avatarLeft = getMeasuredWidth() - dp(52 + avatarStart);
+                avatarLeft = getMeasuredWidth() - dp(avatarSize + avatarStart);
                 thumbLeft = avatarLeft - dp(11 + (thumbsCount * (thumbSize + 2) - 2));
             } else {
                 buttonLeft = typingLeft = messageLeft = messageNameLeft = dp(messagePaddingStart + 4);
                 avatarLeft = dp(avatarStart);
                 thumbLeft = avatarLeft + dp(56 + 11);
             }
-            storyParams.originalAvatarRect.set(avatarLeft, avatarTop, avatarLeft + dp(52), avatarTop + dp(52));
+            final int avatarY = avatarTop - dp((avatarSize - 52) / 2f); // hidegram: same center as the 52dp one
+            storyParams.originalAvatarRect.set(avatarLeft, avatarY, avatarLeft + dp(avatarSize), avatarY + dp(avatarSize));
             for (int i = 0; i < thumbImage.length; ++i) {
                 thumbImage[i].setImageCoords(thumbLeft + (thumbSize + 2) * i, avatarTop + dp(30) + (twoLinesForName ? dp(20) : 0) - (!(useForceThreeLines || SharedConfig.useThreeLinesLayout) && tags != null && !tags.isEmpty() ? dp(9) : 0), dp(thumbSize), dp(thumbSize));
             }
@@ -2551,6 +2590,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && tags != null && !tags.isEmpty()) {
             timeTop -= dp(6);
             checkDrawTop -= dp(6);
+        }
+        if (md3PinBadge()) {
+            messageWidth -= dp(24);
+            if (LocaleController.isRTL) {
+                messageLeft += dp(24);
+            }
         }
         if (getIsPinned()) {
             if (!LocaleController.isRTL) {
@@ -3326,7 +3371,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             drawMonoforumAvatar = false;
             drawCommunityAvatar = false;
-            avatarImage.setRoundRadius(dp(26));
+            avatarImage.setRoundRadius(dp(28));
             drawUnmute = false;
         } else {
             int oldUnreadCount = unreadCount;
@@ -4097,7 +4142,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         if (isSelected) {
             rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
             rect.offset(0, -translateY + collapseOffset);
-            canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            if (org.telegram.messenger.mod.ModTheme.isMd3() && cornerProgress == 0) { // hidegram: the open chat is a card inside the list
+                rect.inset(dp(8), dp(2));
+                canvas.drawRoundRect(rect, dp(16), dp(16), Theme.dialogs_tabletSeletedPaint);
+            } else {
+                canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
+            }
         }
 
         canvas.save();
@@ -4208,6 +4258,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 canvas.save();
                 canvas.translate(nameLeft + nameLayoutTranslateX, nameTop);
+                Theme.dialogs_namePaint[paintIndex].setTypeface(nameTypeface()); // hidegram: the paint is shared by all rows
                 nameLayout.draw(canvas);
                 AnimatedEmojiSpan.drawAnimatedEmojis(canvas, nameLayout, animatedEmojiStackName, -.075f, null, 0, 0, 0, 1f, getAdaptiveEmojiColorFilter(0, nameLayout.getPaint().getColor()));
                 canvas.restore();
@@ -4230,7 +4281,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.translate(timeLeft, timeTop);
 
                 final TextPaint timeTextPaint = getTimeTextPaint();
-                if (getIsPinned()) {
+                if (getIsPinned() && !org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: MD3 shows a plain time, the pin sits at the badge place
                     canvas.translate(dp(20), 0);
 
                     final float y = timeLayout.getHeight() / 2f - dp(17 / 2f);
@@ -4308,7 +4359,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_messageArchived, resourcesProvider));
                     }
                 } else {
-                    Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = Theme.getColor(Theme.key_chats_message, resourcesProvider));
+                    Theme.dialogs_messagePaint[paintIndex].setColor(Theme.dialogs_messagePaint[paintIndex].linkColor = Theme.getColor(md3Loud ? Theme.key_chats_name : Theme.key_chats_message, resourcesProvider));
                 }
                 float top;
                 float typingAnimationOffset = dp(14);
@@ -4707,6 +4758,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.restore();
             }
 
+            if (md3PinBadge()) {
+                if (md3Pin == null) {
+                    md3Pin = getContext().getResources().getDrawable(R.drawable.msg_pin_mini).mutate();
+                }
+                md3Pin.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onSurfaceVariant(), PorterDuff.Mode.SRC_IN));
+                md3Pin.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
+                final int x = LocaleController.isRTL ? timeLeft : md3TimeRight - dp(16);
+                final int y = countTop + (dp(BADGE_SIZE) - dp(16)) / 2;
+                md3Pin.setBounds(x, y, x + dp(16), y + dp(16));
+                md3Pin.draw(canvas);
+            }
+
             if (drawGramTransfer) {
                 if (gramTransferDrawable == null) {
                     gramTransferDrawable = (LayerDrawable) ContextCompat.getDrawable(getContext(), R.drawable.dialog_gram_transfer).mutate();
@@ -4892,7 +4955,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator && !org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: no hairlines
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
@@ -5340,8 +5403,21 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         return needInvalidate;
     }
 
+    private boolean isMd3Loud() {
+        return (unreadCount != 0 || markUnread) && !dialogMuted && currentDialogFolderId == 0 && org.telegram.messenger.mod.ModTheme.isMd3();
+    }
+
+    private android.graphics.Typeface nameTypeface() {
+        return md3Loud ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold();
+    }
+
+    /** safegram: a pinned MD3 row without a badge shows the pin where the badge would be. */
+    private boolean md3PinBadge() {
+        return getIsPinned() && !drawError && !drawCount && !drawMention && !drawReactionMention && !drawPollVotesMention && org.telegram.messenger.mod.ModTheme.isMd3();
+    }
+
     private void drawCounter(Canvas canvas, boolean drawCounterMuted, int countTop, int countLeftLocal, int countLeftOld, float globalScale, boolean outline) {
-        final boolean drawBubble = isForumCell() || isFolderCell();
+        final boolean drawBubble = (isForumCell() || isFolderCell()) && !org.telegram.messenger.mod.ModTheme.isMd3(); // safegram: all badges are round
         if (drawCount && drawCount2 || countChangeProgress != 1f) {
             final float progressFinal = (unreadCount == 0 && !markUnread) ? 1f - countChangeProgress : countChangeProgress;
             Paint paint;
@@ -5681,7 +5757,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             sb.append(getString(R.string.AccDescrMentionReaction));
             sb.append(". ");
         }
-        if (message == null || currentDialogFolderId != 0) {
+        if (message == null || currentDialogFolderId != 0 || isLockedPreview()) {
             event.setContentDescription(sb);
             setContentDescription(sb);
             return;
@@ -6372,6 +6448,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     draftHash == lastDrawnDraftHash &&
                     lastDrawnPinned == drawPin &&
                     lastDrawnHasCall == hasCall &&
+                    md3Loud == isMd3Loud() &&
                     DialogCell.this.draftVoice == draftVoice) {
                 return false;
             }

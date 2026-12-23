@@ -74,7 +74,26 @@ public class VoIPHelper {
 
 	private static final int VOIP_SUPPORT_ID = 4244000;
 
+	// tgmod: set while re-entering startCall after the confirmation dialog
+	private static boolean tgmodCallConfirmed;
+
 	public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+		if (org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.CONFIRM_CALLS) && !tgmodCallConfirmed && activity != null && user != null) {
+			new AlertDialog.Builder(activity)
+					.setTitle(videoCall ? "Video call" : "Call")
+					.setMessage("Call " + org.telegram.messenger.UserObject.getUserName(user) + "?")
+					.setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+					.setPositiveButton(videoCall ? "Video call" : "Call", (d, w) -> {
+						tgmodCallConfirmed = true;
+						try {
+							startCall(user, videoCall, canVideoCall, activity, userFull, accountInstance);
+						} finally {
+							tgmodCallConfirmed = false;
+						}
+					})
+					.show();
+			return;
+		}
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;

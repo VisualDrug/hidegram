@@ -73,7 +73,7 @@ public class CreationTextCell extends FrameLayout {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (divider) {
-            canvas.drawLine(AndroidUtilities.dp(startPadding), getMeasuredHeight() - 1, getMeasuredWidth() + AndroidUtilities.dp(23), getMeasuredHeight(), Theme.dividerPaint);
+            canvas.drawLine(AndroidUtilities.dp(startPadding), getMeasuredHeight() - 1, getMeasuredWidth() + AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(23)), getMeasuredHeight(), Theme.dividerPaint);
         }
     }
 

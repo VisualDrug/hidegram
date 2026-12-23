@@ -750,26 +750,7 @@ public class LinkManager {
                 return true;
             }
             if (!TextUtils.isEmpty(third) && "passcode".equalsIgnoreCase(second)) {
-                final Runnable opened = () -> {
-                    if ("disable".equalsIgnoreCase(third))
-                        scrollTo("disablePasscodeRow");
-                    if ("change".equalsIgnoreCase(third))
-                        scrollTo("changePasscodeRow");
-                    if ("auto-lock".equalsIgnoreCase(third))
-                        scrollTo("autoLockRow");
-                    if ("fingerprint".equalsIgnoreCase(third))
-                        scrollTo("fingerprintRow");
-                };
-
-                final BaseFragment f = PasscodeActivity.determineOpenFragment();
-                presentFragment(f);
-
-                if (f instanceof ActionIntroActivity) {
-                    ((ActionIntroActivity) f).setOnOpenedSettings(opened);
-                } else if (f instanceof PasscodeActivity) {
-                    ((PasscodeActivity) f).setOnOpenedSettings(opened);
-                }
-
+                presentFragment(PasscodeActivity.determineOpenFragment());
                 return true;
             }
 

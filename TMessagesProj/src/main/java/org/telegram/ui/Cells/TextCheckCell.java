@@ -99,6 +99,7 @@ public class TextCheckCell extends FrameLayout {
         super(context);
         this.resourcesProvider = resourcesProvider;
 
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
         this.padding = padding;
 
         textView = new TextView(context);
@@ -120,11 +121,11 @@ public class TextCheckCell extends FrameLayout {
         valueTextView.setSingleLine(true);
         valueTextView.setPadding(0, 0, 0, 0);
         valueTextView.setEllipsize(TextUtils.TruncateAt.END);
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 70 : padding, 35, LocaleController.isRTL ? padding : 70, 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 70 : padding, org.telegram.messenger.mod.ModTheme.subtitleTop(), LocaleController.isRTL ? padding : 70, 0));
 
         checkBox = new Switch(context, resourcesProvider);
         checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-        addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+        addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(22), 0, org.telegram.messenger.mod.ModTheme.side(22), 0));
 
         setClipChildren(false);
 
@@ -150,7 +151,7 @@ public class TextCheckCell extends FrameLayout {
         if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(valueTextView.getVisibility() == VISIBLE ? 64 : height) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(valueTextView.getVisibility() == VISIBLE ? 64 : org.telegram.messenger.mod.ModTheme.rowDp(height)) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
         }
     }
 
@@ -192,10 +193,10 @@ public class TextCheckCell extends FrameLayout {
 
         valueTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         removeView(valueTextView);
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 64 : padding, 36, LocaleController.isRTL ? padding : 64, 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 64 : padding, org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.ModTheme.subtitleTop() : 36, LocaleController.isRTL ? padding : 64, 0));
 
         removeView(checkBox);
-        addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+        addView(checkBox, LayoutHelper.createFrame(37, 20, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(22), 0, org.telegram.messenger.mod.ModTheme.side(22), 0));
     }
 
     public void setColors(int key, int switchKey, int switchKeyChecked, int switchThumb, int switchThumbChecked) {
@@ -241,6 +242,7 @@ public class TextCheckCell extends FrameLayout {
             valueTextView.setLines(0);
             valueTextView.setMaxLines(0);
             valueTextView.setSingleLine(false);
+            org.telegram.messenger.mod.ModTheme.descriptionSpacing(valueTextView);
             valueTextView.setEllipsize(null);
             valueTextView.setPadding(0, 0, 0, AndroidUtilities.dp(11));
         } else {
@@ -269,6 +271,7 @@ public class TextCheckCell extends FrameLayout {
             valueTextView.setLines(0);
             valueTextView.setMaxLines(0);
             valueTextView.setSingleLine(false);
+            org.telegram.messenger.mod.ModTheme.descriptionSpacing(valueTextView);
             valueTextView.setEllipsize(null);
             valueTextView.setPadding(0, 0, 0, AndroidUtilities.dp(11));
         } else {
@@ -384,7 +387,7 @@ public class TextCheckCell extends FrameLayout {
     }
 
     private float getLastTouchX() {
-        return isAnimatingToThumbInsteadOfTouch ? (LocaleController.isRTL ? AndroidUtilities.dp(22) : getMeasuredWidth() - AndroidUtilities.dp(42)) : lastTouchX;
+        return isAnimatingToThumbInsteadOfTouch ? (LocaleController.isRTL ? AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(22)) : getMeasuredWidth() - AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(22) + 20)) : lastTouchX;
     }
 
     @Override

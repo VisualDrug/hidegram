@@ -426,7 +426,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     ActionBarMenu menu = actionBar.createMenu();
 
                     ActionBarMenuSubItem switchItem;
-                    if (type == TYPE_SETUP_CODE) {
+                    if (type != TYPE_SETUP_CODE) {
+                        currentPasswordType = org.telegram.messenger.mod.AccountLock.passwordType(currentAccount);
+                    }
+                    // tgmod: a PIN passcode screen always offers the text keyboard, so account and
+                    // panic passwords stay typeable; shown whatever passwords exist
+                    if (type == TYPE_SETUP_CODE || currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN) {
                         otherItem = menu.addItem(0, R.drawable.ic_ab_other);
                         switchItem = otherItem.addSubItem(ID_SWITCH_TYPE, R.drawable.msg_permissions, LocaleController.getString(R.string.PasscodeSwitchToPassword));
                     } else switchItem = null;
@@ -444,7 +449,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                                     showKeyboard();
                                     if (isPinCode()) {
                                         passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-                                        AndroidUtilities.updateViewVisibilityAnimated(passwordButton, true, 0.1f, false);
+                                        AndroidUtilities.updateViewVisibilityAnimated(passwordButton, type == TYPE_SETUP_CODE, 0.1f, false);
                                     }
                                 }, 150);
                                 passwordEditText.setText("");
@@ -770,13 +775,12 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     }
 
     /**
-     * @return New fragment to open when Passcode entry gets clicked
+     * @return New fragment to open when Passcode entry gets clicked.
+     * hidegram: there is no app passcode, each account has its own password. Of this class only
+     * TYPE_ENTER_CODE_TO_GRAM_WALLET is still opened.
      */
     public static BaseFragment determineOpenFragment() {
-        if (!SharedConfig.passcodeHash.isEmpty()) {
-            return new PasscodeActivity(TYPE_ENTER_CODE_TO_MANAGE_SETTINGS);
-        }
-        return new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_SET_PASSCODE);
+        return new ModAccountsActivity(ModAccountsActivity.KIND_PASSWORDS);
     }
 
     private void animateSuccessAnimation(Runnable callback) {
@@ -863,7 +867,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                     BiometricManager.from(ApplicationLoader.applicationContext).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS &&
                     AndroidUtilities.isKeyguardSecure()
                 ) {
-                    fingerprintRow = rowCount++;
+                    // tgmod: fingerprint unlock removed, the account is chosen by password
+                    // fingerprintRow = rowCount++;
                 }
             }
         } catch (Throwable e) {
@@ -974,13 +979,14 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
     }
 
     private boolean isPinCode() {
-        return type == TYPE_SETUP_CODE && currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN ||
-                (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN;
+        // tgmod: the enter screens also use currentPasswordType, so a PIN passcode can switch to text
+        return (type == TYPE_SETUP_CODE || type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET)
+                && currentPasswordType == SharedConfig.PASSCODE_TYPE_PIN;
     }
 
     private boolean isPassword() {
-        return type == TYPE_SETUP_CODE && currentPasswordType == SharedConfig.PASSCODE_TYPE_PASSWORD ||
-                (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD;
+        return (type == TYPE_SETUP_CODE || type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET)
+                && currentPasswordType == SharedConfig.PASSCODE_TYPE_PASSWORD;
     }
 
     private void processDone() {
@@ -1009,6 +1015,18 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 return;
             }
 
+            // tgmod: the "already used" check counts toward the retry wait, so it cannot be used to guess quickly
+            long retryLeft = SharedConfig.passcodeRetryLeftMs();
+            if (retryLeft > 0) {
+                int value = Math.max(1, (int) Math.ceil(retryLeft / 1000.0));
+                Toast.makeText(getParentActivity(), LocaleController.formatString("TooManyTries", R.string.TooManyTries, LocaleController.formatPluralString("Seconds", value)), Toast.LENGTH_SHORT).show();
+                for (CodeNumberField f : codeFieldContainer.codeField) {
+                    f.setText("");
+                }
+                passwordEditText.setText("");
+                onPasscodeError();
+                return;
+            }
             boolean isFirst = SharedConfig.passcodeHash.isEmpty();
             try {
                 SharedConfig.passcodeSalt = new byte[16];
@@ -1018,12 +1036,11 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 System.arraycopy(SharedConfig.passcodeSalt, 0, bytes, 0, 16);
                 System.arraycopy(passcodeBytes, 0, bytes, 16, passcodeBytes.length);
                 System.arraycopy(SharedConfig.passcodeSalt, 0, bytes, passcodeBytes.length + 16, 16);
-                SharedConfig.passcodeHash = Utilities.bytesToHex(Utilities.computeSHA256(bytes, 0, bytes.length));
+                SharedConfig.passcodeHash = org.telegram.messenger.mod.PasswordHash.hash(firstPassword, SharedConfig.passcodeSalt); // safegram: slow hash
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            SharedConfig.allowScreenCapture = true;
-            SharedConfig.passcodeType = currentPasswordType;
+            SharedConfig.passcodeType = currentPasswordType; // safegram: keep the user's screen capture choice
             SharedConfig.saveConfig();
 
             passwordEditText.clearFocus();
@@ -1048,8 +1065,9 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode);
             });
         } else if (type == TYPE_ENTER_CODE_TO_MANAGE_SETTINGS || type == TYPE_ENTER_CODE_TO_GRAM_WALLET) {
-            if (SharedConfig.passcodeRetryInMs > 0) {
-                int value = Math.max(1, (int) Math.ceil(SharedConfig.passcodeRetryInMs / 1000.0));
+            long retryLeft = SharedConfig.passcodeRetryLeftMs();
+            if (retryLeft > 0) {
+                int value = Math.max(1, (int) Math.ceil(retryLeft / 1000.0));
                 Toast.makeText(getParentActivity(), LocaleController.formatString("TooManyTries", R.string.TooManyTries, LocaleController.formatPluralString("Seconds", value)), Toast.LENGTH_SHORT).show();
 
                 for (CodeNumberField f : codeFieldContainer.codeField) {
@@ -1062,7 +1080,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 onPasscodeError();
                 return;
             }
-            if (!SharedConfig.checkPasscode(password)) {
+            final boolean passwordOk = org.telegram.messenger.mod.AccountLock.checkCurrent(currentAccount, password); // hidegram: the account's own password
+            if (!passwordOk) {
                 SharedConfig.increaseBadPasscodeTries();
                 passwordEditText.setText("");
                 for (CodeNumberField f : codeFieldContainer.codeField) {
@@ -1095,7 +1114,8 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 });
             } else {
                 animateSuccessAnimation(() -> {
-                    presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
+                    PasscodeActivity settings = new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS);
+                    presentFragment(settings, true);
                     if (openedSettings != null) {
                         AndroidUtilities.runOnUIThread(openedSettings);
                         openedSettings = null;

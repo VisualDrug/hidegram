@@ -77,6 +77,7 @@ public class TextSettingsCell extends FrameLayout {
     public TextSettingsCell(Context context, int padding, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
         this.padding = padding;
 
         textView = new TextView(context);
@@ -91,10 +92,10 @@ public class TextSettingsCell extends FrameLayout {
 
         valueTextView = new AnimatedTextView(context, true, true, !LocaleController.isRTL);
         valueTextView.setAnimationProperties(.55f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
-        valueTextView.setTextSize(AndroidUtilities.dp(16));
+        valueTextView.setTextSize(AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.valueSize()));
         valueTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL);
         ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, padding - 4, 0, padding - 4, 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, org.telegram.messenger.mod.ModTheme.isMd3() ? padding : padding - 4, 0, org.telegram.messenger.mod.ModTheme.isMd3() ? padding : padding - 4, 0));
 
         imageView = new RLottieImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -121,7 +122,7 @@ public class TextSettingsCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.rowDp(50)) + (needDivider ? 1 : 0));
 
         int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
         int width = betterLayout ? availableWidth : availableWidth / 2;
@@ -253,9 +254,9 @@ public class TextSettingsCell extends FrameLayout {
             imageView.setBackground(null);
             imageView.setVisibility(VISIBLE);
             if (LocaleController.isRTL) {
-                params.rightMargin = AndroidUtilities.dp(58);
+                params.rightMargin = AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 : 58);
             } else {
-                params.leftMargin = AndroidUtilities.dp(58);
+                params.leftMargin = AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 : 58);
             }
         }
     }
@@ -276,9 +277,9 @@ public class TextSettingsCell extends FrameLayout {
             imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
             imageView.setVisibility(VISIBLE);
             if (LocaleController.isRTL) {
-                params.rightMargin = AndroidUtilities.dp(58);
+                params.rightMargin = AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 : 58);
             } else {
-                params.leftMargin = AndroidUtilities.dp(58);
+                params.leftMargin = AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 66 : 58);
             }
         }
     }
@@ -367,7 +368,7 @@ public class TextSettingsCell extends FrameLayout {
         super.dispatchDraw(canvas);
 
         if (needDivider) {
-            int offset = AndroidUtilities.dp(imageView.getVisibility() == View.VISIBLE ? 58 : 20);
+            int offset = AndroidUtilities.dp(imageView.getVisibility() == View.VISIBLE ? (org.telegram.messenger.mod.ModTheme.isMd3() ? 66 : 58) : 20);
             canvas.drawLine(LocaleController.isRTL ? 0 : offset, getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? offset : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
         }
     }
@@ -418,7 +419,7 @@ public class TextSettingsCell extends FrameLayout {
         addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, padding, 0, padding, 0));
 
         removeView(imageView);
-        addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 21, 0, 21, 0));
+        addView(imageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(21), 0, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
         removeView(valueImageView);
         addView(valueImageView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, padding, 0, padding, 0));

@@ -9440,6 +9440,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
 
     private final static int ERROR_TYPE_UNSUPPORTED = 1;
     private final static int ERROR_TYPE_FILE_TOO_LARGE = 2;
+    private final static int ERROR_TYPE_METADATA = 3; // safegram: location and other metadata could not be removed
 
     private static int prepareSendingDocumentInternal(AccountInstance accountInstance, String path, String originalPath, Uri uri, String mime, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, final ArrayList<TLRPC.MessageEntity> entities, final MessageObject editingMessageObject, long[] groupId, boolean isGroupFinal, CharSequence caption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, Integer[] docType, boolean forceDocument, SendMessageChatArguments sendMessageChatArguments, long effectId, boolean invertMedia, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, PollSendParams pollSendParams, int pollIndex) {
         final long forcedPollGroupId = pollSendParams != null ? pollSendParams.groupId : 0;
@@ -9475,6 +9476,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
             if (!hasExt) {
                 extension = null;
+            }
+        }
+        if (path != null) {
+            path = org.telegram.messenger.mod.ExifStripper.strip(path); // safegram: null = could not be cleaned, do not send
+            if (path == null) {
+                return ERROR_TYPE_METADATA;
             }
         }
         final File f = new File(path);
@@ -10148,6 +10155,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         Utilities.globalQueue.postRunnable(() -> {
             int error = 0;
+            boolean metadataError = false; // safegram: of any file, not only the last one
             long[] groupId = new long[1];
             int mediaCount = 0;
             Integer[] docType = new Integer[1];
@@ -10169,6 +10177,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     long prevGroupId = groupId[0];
                     final boolean isGroupFinal = !forcedPollDoNotSendFinal && (pollSendParams == null && mediaCount == 10 || a == count - 1);
                     error = prepareSendingDocumentInternal(accountInstance, paths.get(a), originalPaths.get(a), null, mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, a == 0 ? captionEntities : null, editingMessageObject, groupId, isGroupFinal, captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendIndexes!= null ? pollSendIndexes.get(a) : -1);
+                    metadataError |= error == ERROR_TYPE_METADATA;
                     first = false;
                     if (prevGroupId != groupId[0] || groupId[0] == -1) {
                         mediaCount = 1;
@@ -10199,6 +10208,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     long prevGroupId = groupId[0];
                     final boolean isGroupFinal = !forcedPollDoNotSendFinal && (pollSendParams == null && mediaCount == 10 || a == count - 1);
                     error = prepareSendingDocumentInternal(accountInstance, null, null, uris.get(a), mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, captionEntitiesFinal, editingMessageObject, groupId, isGroupFinal, captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendUriIndexes != null ? pollSendUriIndexes.get(a) : -1);
+                    metadataError |= error == ERROR_TYPE_METADATA;
                     first = false;
                     if (prevGroupId != groupId[0] || groupId[0] == -1) {
                         mediaCount = 1;
@@ -10214,8 +10224,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             if (inputContent != null) {
                 inputContent.releasePermission();
             }
-            handleError(error, accountInstance);
+            handleError(metadataError ? ERROR_TYPE_METADATA : error, accountInstance);
         });
+    }
+
+    /** safegram: tells the user that a file was not sent because ExifStripper could not clean it. */
+    public static void showMetadataError(int account) {
+        handleError(ERROR_TYPE_METADATA, AccountInstance.getInstance(account));
     }
 
     private static void handleError(int error, AccountInstance accountInstance) {
@@ -10225,6 +10240,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 try {
                     if (finalError == ERROR_TYPE_UNSUPPORTED) {
                         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.getString(R.string.UnsupportedAttachment));
+                    } else if (finalError == ERROR_TYPE_METADATA) {
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, "Not sent: couldn't remove location and other metadata from this file");
                     } else if (finalError == ERROR_TYPE_FILE_TOO_LARGE) {
                         NotificationCenter.getInstance(accountInstance.getCurrentAccount()).postNotificationName(NotificationCenter.currentUserShowLimitReachedDialog, LimitReachedBottomSheet.TYPE_LARGE_FILE);
                     }
@@ -11480,6 +11497,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
                                 SharedConfig.saveConfig();
                                 path = cacheFile.getAbsolutePath();
+                            } else {
+                                path = org.telegram.messenger.mod.ExifStripper.stripVideo(path); // safegram: sent as is, drop its location
+                                if (path == null) {
+                                    // not sent; lastGroupId stays set, so finishGroup below still sends the rest of the album
+                                    handleError(ERROR_TYPE_METADATA, accountInstance);
+                                    continue;
+                                }
                             }
                             final TLRPC.TL_document videoFinal = document;
                             final String parentFinal = parentObject;
@@ -11788,6 +11812,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     mediaCount++;
                     int error = prepareSendingDocumentInternal(accountInstance, sendAsDocuments.get(a), sendAsDocumentsOriginal.get(a), sendAsDocumentsUri.get(a), extension, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, sendAsDocumentsEntities.get(a), editingMessageObject, groupId2, mediaCount == 10 || a == documentsCount - 1, sendAsDocumentsCaptions.get(a), notify, scheduleDate, 0, null, forceDocument, sendMessageChatArguments, effectId, invertMedia, payStars, monoForumPeerId, suggestionParams, null, -1);
                     handleError(error, accountInstance);
+                    if (error != 0 && groupId2[0] != 0 && (mediaCount == 10 || a == documentsCount - 1)) {
+                        finishGroup(accountInstance, groupId2[0], scheduleDate); // send the files already queued
+                    }
                 }
             }
             if (BuildVars.LOGS_ENABLED) {
@@ -12291,6 +12318,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
                     SharedConfig.saveConfig();
                     path = cacheFile.getAbsolutePath();
+                } else if (!isRound && (videoEditedInfo == null || !videoEditedInfo.notReadyYet)) { // a round video is our own recording, maybe still being written
+                    path = org.telegram.messenger.mod.ExifStripper.stripVideo(path); // safegram: sent as is, drop its location
+                    if (path == null) {
+                        handleError(ERROR_TYPE_METADATA, accountInstance);
+                        return;
+                    }
                 }
 
                 final TLRPC.TL_document videoFinal = document;
@@ -12329,7 +12362,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     }
                 });
             } else {
-                prepareSendingDocumentInternal(accountInstance, videoPath, videoPath, null, null, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, entities, editingMessageObject, null, false, caption, notify, scheduleDate, scheduleRepeatPeriod, null, forceDocument, sendMessageChatArguments, 0, invertMedia, stars, monoForumPeerId, suggestionParams, null, -1);
+                final int error = prepareSendingDocumentInternal(accountInstance, videoPath, videoPath, null, null, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, entities, editingMessageObject, null, false, caption, notify, scheduleDate, scheduleRepeatPeriod, null, forceDocument, sendMessageChatArguments, 0, invertMedia, stars, monoForumPeerId, suggestionParams, null, -1);
+                handleError(error, accountInstance);
             }
         }).start();
     }

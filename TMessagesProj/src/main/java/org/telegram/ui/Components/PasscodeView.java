@@ -33,6 +33,7 @@ import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.method.PasswordTransformationMethod;
 import android.util.TypedValue;
@@ -63,6 +64,8 @@ import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.FileLog;
@@ -474,6 +477,14 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
     private TextView passcodeTextView;
     private TextView retryTextView;
     private ImageView checkImage;
+    // tgmod: a PIN lock screen can always switch to the text keyboard, so account and panic
+    // passwords set under a text passcode stay typeable after the passcode type changes.
+    // The switch is shown whatever passwords exist, so it reveals nothing.
+    private boolean textInput;
+    private TextView keyboardSwitch;
+    private TextView accountSwitch;
+    private TextView titleView;
+    private String accountTitle;
     private ImageView fingerprintImage;
     private View border;
     private int keyboardHeight = 0;
@@ -721,7 +732,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
             @Override
             public void afterTextChanged(Editable s) {
-                if (passwordEditText.length() == 4 && SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN) {
+                if (passwordEditText.length() == 4 && inputType() == SharedConfig.PASSCODE_TYPE_PIN) {
                     processDone(false);
                 }
             }
@@ -759,6 +770,28 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         fingerprintImage.setContentDescription(LocaleController.getString(R.string.AccDescrFingerprint));
         fingerprintImage.setOnClickListener(v -> checkFingerprint());
 
+        keyboardSwitch = new TextView(context);
+        keyboardSwitch.setTextColor(0xffffffff);
+        keyboardSwitch.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        keyboardSwitch.setTypeface(AndroidUtilities.bold());
+        keyboardSwitch.setGravity(Gravity.CENTER);
+        keyboardSwitch.setPadding(dp(14), dp(8), dp(14), dp(8));
+        keyboardSwitch.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(18), 0, 0x26ffffff));
+        keyboardSwitch.setOnClickListener(v -> toggleTextInput());
+        backgroundFrameLayout.addView(keyboardSwitch, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT, 0, 8, 8, 0));
+
+        accountSwitch = new TextView(context);
+        accountSwitch.setTextColor(0xffffffff);
+        accountSwitch.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        accountSwitch.setTypeface(AndroidUtilities.bold());
+        accountSwitch.setGravity(Gravity.CENTER);
+        accountSwitch.setPadding(dp(14), dp(8), dp(14), dp(8));
+        accountSwitch.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(18), 0, 0x26ffffff));
+        accountSwitch.setText("Other account");
+        accountSwitch.setVisibility(GONE);
+        accountSwitch.setOnClickListener(v -> showAccountMenu());
+        backgroundFrameLayout.addView(accountSwitch, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 8, 8, 0, 0));
+
         border = new View(context);
         border.setBackgroundColor(0x30FFFFFF);
         passwordFrameLayout.addView(border, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.FILL_HORIZONTAL | Gravity.BOTTOM));
@@ -791,7 +824,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         numbersTitleContainer = new FrameLayout(context);
         numbersFrameLayout.addView(numbersTitleContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        TextView titleView = new TextView(context);
+        titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setTextColor(0xFFFFFFFF);
@@ -1009,6 +1042,13 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
      * rim, no shadow. The buttons are measured with {@link #BUTTON_SIZE}, so it is a circle.
      */
     private Drawable createGlass(View view) {
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            // safegram: flat tonal MD3 key on the dark surface (looks only)
+            final android.graphics.drawable.GradientDrawable key = new android.graphics.drawable.GradientDrawable();
+            key.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            key.setColor(org.telegram.messenger.mod.Md3Palette.role(true, org.telegram.messenger.mod.Md3Palette.ROLE_SURFACE_CONTAINER_HIGH));
+            return key;
+        }
         final BlurredBackgroundProviderBuilder provider = new BlurredBackgroundProviderBuilder(null)
             .setBackgroundColor((r, isDark) -> QrGlass.controlFill());
         if (!QrRender.hasNodes()) {
@@ -1095,23 +1135,45 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         return true;
     }
 
+    /** safegram: a password check (slow PBKDF2) is running in the background. */
+    private boolean checkingPassword;
+
     protected void processDone(boolean fingerprint) {
         if (dismissing || getVisibility() != VISIBLE) return;
-        if (!fingerprint) {
-            if (SharedConfig.passcodeRetryInMs > 0) {
-                return;
-            }
-            String password = "";
-            if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN) {
-                password = passwordEditText2.getString();
-            } else if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
-                password = passwordEditText.getText().toString();
-            }
-            if (password.length() == 0) {
-                onPasscodeError();
-                return;
-            }
-            if (!SharedConfig.checkPasscode(password)) {
+        if (fingerprint) {
+            acceptPassword(UserConfig.selectedAccount);
+            return;
+        }
+        if (SharedConfig.passcodeRetryInMs > 0 || checkingPassword) {
+            return;
+        }
+        String password = "";
+        if (inputType() == SharedConfig.PASSCODE_TYPE_PIN) {
+            password = passwordEditText2.getString();
+        } else if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+            password = passwordEditText.getText().toString();
+        }
+        if (password.length() == 0) {
+            onPasscodeError();
+            return;
+        }
+        // safegram: each check is a PBKDF2 hash, several per attempt: keep them off the UI thread
+        checkingPassword = true;
+        final String entered = password;
+        final boolean appLock = isAppLock();
+        Utilities.globalQueue.postRunnable(() -> {
+            // hidegram: the account (or PANIC) this password opens, -1 for a wrong one
+            final int unlockedAccount = appLock
+                    ? org.telegram.messenger.mod.AccountLock.matchLockScreen(entered, canSwitchAccount())
+                    : org.telegram.messenger.mod.AccountLock.checkCurrent(UserConfig.selectedAccount, entered) ? UserConfig.selectedAccount : -1;
+            final boolean ok = unlockedAccount != -1;
+            AndroidUtilities.runOnUIThread(() -> {
+                checkingPassword = false;
+                if (dismissing || getVisibility() != VISIBLE) return;
+                if (ok) {
+                    acceptPassword(unlockedAccount);
+                    return;
+                }
                 SharedConfig.increaseBadPasscodeTries();
                 if (SharedConfig.passcodeRetryInMs > 0) {
                     checkRetryTextView();
@@ -1122,9 +1184,57 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 if (backgroundDrawable instanceof MotionBackgroundDrawable) {
                     rotateBackgroundBack((MotionBackgroundDrawable) backgroundDrawable);
                 }
-                return;
+            });
+        });
+    }
+
+    /** hidegram: only the main window can change the account from its lock screen. */
+    private boolean canSwitchAccount() {
+        return isAppLock() && getContext() instanceof org.telegram.ui.LaunchActivity;
+    }
+
+    /** hidegram: the app went from the locked account to one that needs no password. */
+    public void unlockWithoutPassword() {
+        if (!dismissing && getVisibility() == VISIBLE) {
+            acceptPassword(UserConfig.selectedAccount);
+        }
+    }
+
+    /** The account the lock screen was drawn for. */
+    private int boundAccount = -1;
+
+    /** hidegram: shows whose password is asked and starts with its keypad. */
+    private void bindAccount() {
+        boundAccount = UserConfig.selectedAccount;
+        textInput = false;
+        final boolean several = org.telegram.messenger.mod.AccountLock.visibleAccountCount() > 1;
+        String name = several && !org.telegram.messenger.mod.AccountLock.isMarkedHidden(boundAccount)
+                ? org.telegram.messenger.UserObject.getUserName(UserConfig.getInstance(boundAccount).getCurrentUser()) : null;
+        accountTitle = TextUtils.isEmpty(name) ? null : name;
+        titleView.setText(accountTitle != null ? accountTitle : title);
+        accountSwitch.setVisibility(several && canSwitchAccount() ? VISIBLE : GONE);
+    }
+
+    private void showAccountMenu() {
+        if (dismissing || checkingPassword) return;
+        final ArrayList<Integer> accounts = new ArrayList<>();
+        final ArrayList<CharSequence> names = new ArrayList<>();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (a != UserConfig.selectedAccount && UserConfig.getInstance(a).isClientActivated() && !org.telegram.messenger.mod.AccountLock.isHidden(a)) {
+                accounts.add(a);
+                names.add(org.telegram.messenger.UserObject.getUserName(UserConfig.getInstance(a).getCurrentUser()));
             }
         }
+        AndroidUtilities.hideKeyboard(passwordEditText);
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(getContext())
+                .setTitle(LocaleController.getString(R.string.SelectAccount))
+                .setItems(names.toArray(new CharSequence[0]), (d, which) ->
+                        ((org.telegram.ui.LaunchActivity) getContext()).switchToAccount(accounts.get(which), true))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .show();
+    }
+
+    private void acceptPassword(int unlockedAccount) {
         dismissing = true;
         onPause();
         SharedConfig.badPasscodeTries = 0;
@@ -1143,8 +1253,14 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetPasscode);
         }
         setOnTouchListener(null);
+        if (canSwitchAccount() && unlockedAccount != UserConfig.selectedAccount) {
+            ((org.telegram.ui.LaunchActivity) getContext()).dropPasscodeIntent();
+        }
         if (delegate != null) {
             delegate.didAcceptedPassword(this);
+        }
+        if (canSwitchAccount()) {
+            org.telegram.messenger.mod.AccountLock.onAppUnlocked(unlockedAccount);
         }
 
         hide(true);
@@ -1257,7 +1373,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 retryTextView.setVisibility(INVISIBLE);
                 passwordFrameLayout.setVisibility(VISIBLE);
                 showPin(true);
-                if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+                if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
                     AndroidUtilities.showKeyboard(passwordEditText);
                 }
             }
@@ -1274,7 +1390,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         if (dismissing) return;
         checkRetryTextView();
         if (retryTextView.getVisibility() != VISIBLE) {
-            if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+            if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
                 if (passwordEditText != null) {
                     passwordEditText.requestFocus();
                     AndroidUtilities.showKeyboard(passwordEditText);
@@ -1317,7 +1433,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 if (getContext() == null) return;
                 final boolean landscape = getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
                 keyboardHeight -= AndroidUtilities.navigationBarHeight;
-                if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+                if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
                     passwordFrameLayout.animate().translationY(keyboardHeight <= dp(20) ? 0 : (getHeight() - keyboardHeight) / 2f - passwordFrameLayout.getHeight() / (landscape ? 1f : 2f) - passwordFrameLayout.getTop()).setDuration(320).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
                     imageView.animate().alpha(keyboardHeight <= dp(20) ? 1f : 0f).setDuration(320).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
                 }
@@ -1431,7 +1547,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
     protected boolean hasFingerprint() {
         Activity parentActivity = AndroidUtilities.findActivity(getContext());
-        if (Build.VERSION.SDK_INT >= 23 && parentActivity != null && SharedConfig.useFingerprintLock) {
+        if (Build.VERSION.SDK_INT >= 23 && parentActivity != null && SharedConfig.useFingerprintLock && !isAppLock() /* tgmod: no fingerprint on app lock, only per-account passwords */) {
             try {
                 FingerprintManagerCompat fingerprintManager = FingerprintManagerCompat.from(ApplicationLoader.applicationContext);
                 return fingerprintManager.isHardwareDetected() && fingerprintManager.hasEnrolledFingerprints() && FingerprintController.isKeyReady() && !FingerprintController.checkDeviceFingerprintsChanged();
@@ -1445,20 +1561,85 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
     private void checkFingerprintButton() {
         boolean hasFingerprint = hasFingerprint();
         fingerprintView.setVisibility(hasFingerprint ? VISIBLE : GONE);
-        if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+        if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
             fingerprintImage.setVisibility(fingerprintView.getVisibility());
         }
         subtitleView.setText(subtitle != null ? subtitle : LocaleController.getString(
-                SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD ? R.string.EnterPassword :
+                inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD ? R.string.EnterPassword :
                 hasFingerprint ? R.string.EnterPINorFingerprint : R.string.EnterPIN));
     }
 
+    private int inputType() {
+        return textInput ? SharedConfig.PASSCODE_TYPE_PASSWORD : org.telegram.messenger.mod.AccountLock.passwordType(UserConfig.selectedAccount);
+    }
+
+    private void applyInputType() {
+        if (inputType() == SharedConfig.PASSCODE_TYPE_PIN) {
+            if (retryTextView.getVisibility() != VISIBLE) {
+                numbersFrameLayout.setVisibility(VISIBLE);
+            }
+            passwordEditText.setVisibility(GONE);
+            passwordEditText2.setVisibility(VISIBLE);
+            checkImage.setVisibility(GONE);
+            fingerprintImage.setVisibility(GONE);
+        } else if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+            passwordEditText.setFilters(new InputFilter[0]);
+            passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            numbersFrameLayout.setVisibility(GONE);
+            passwordEditText.setFocusable(true);
+            passwordEditText.setFocusableInTouchMode(true);
+            passwordEditText.setVisibility(VISIBLE);
+            passwordEditText2.setVisibility(GONE);
+            checkImage.setVisibility(VISIBLE);
+            fingerprintImage.setVisibility(fingerprintView.getVisibility());
+        }
+        keyboardSwitch.setVisibility(org.telegram.messenger.mod.AccountLock.passwordType(UserConfig.selectedAccount) == SharedConfig.PASSCODE_TYPE_PIN ? VISIBLE : GONE);
+        keyboardSwitch.setText(textInput ? "123" : "ABC");
+        keyboardSwitch.setContentDescription(textInput ? "Use the PIN keypad" : "Use the keyboard");
+    }
+
+    private void toggleTextInput() {
+        if (dismissing || checkingPassword) return;
+        textInput = !textInput;
+        passwordEditText.setText("");
+        passwordEditText2.eraseAllCharacters(false);
+        applyInputType();
+        checkFingerprintButton();
+        if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+            passwordEditText.setTransformationMethod(PasswordTransformationMethod.getInstance());
+            if (retryTextView.getVisibility() != VISIBLE) {
+                passwordEditText.requestFocus();
+                AndroidUtilities.showKeyboard(passwordEditText);
+            }
+        } else {
+            AndroidUtilities.hideKeyboard(passwordEditText);
+            passwordEditText.clearFocus();
+            // the keyboard listener only moves the text field back in text mode
+            passwordFrameLayout.animate().cancel();
+            passwordFrameLayout.setTranslationY(0);
+            imageView.animate().cancel();
+            imageView.setAlpha(1f);
+        }
+        requestLayout();
+    }
+
     public void onShow(boolean fingerprint, boolean animated, int x, int y, Runnable onShow, Runnable onStart) {
-        if (getVisibility() != VISIBLE) dismissing = false;
+        if (getVisibility() != VISIBLE) {
+            dismissing = false;
+            bindAccount();
+        } else if (boundAccount != UserConfig.selectedAccount) {
+            // switched to another locked account from this lock screen
+            bindAccount();
+            passwordEditText.setText("");
+            passwordEditText2.eraseAllCharacters(false);
+            applyInputType();
+            passcodeTextView.setText(accountTitle != null ? accountTitle : LocaleController.getString(R.string.AppLocked));
+            requestLayout();
+        }
         checkFingerprintButton();
         checkRetryTextView();
         Activity parentActivity = AndroidUtilities.findActivity(getContext());
-        if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
+        if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD) {
             if (!animated && retryTextView.getVisibility() != VISIBLE && passwordEditText != null) {
                 passwordEditText.requestFocus();
                 AndroidUtilities.showKeyboard(passwordEditText);
@@ -1508,6 +1689,11 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 }
             }
         }
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            // safegram: MD3 dark surface instead of the wallpaper, the labels stay white in both themes
+            backgroundDrawable = null;
+            backgroundFrameLayout.setBackgroundColor(backgroundFrameLayoutColor = org.telegram.messenger.mod.Md3Palette.role(true, org.telegram.messenger.mod.Md3Palette.ROLE_SURFACE));
+        }
         if (backgroundDrawable instanceof MotionBackgroundDrawable) {
             MotionBackgroundDrawable drawable = (MotionBackgroundDrawable) backgroundDrawable;
             int[] colors = drawable.getColors();
@@ -1527,27 +1713,9 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
             ((MotionBackgroundDrawable) backgroundDrawable).setParentView(backgroundFrameLayout);
         }
 
-        passcodeTextView.setText(isAppLock() ? LocaleController.getString(R.string.AppLocked) : title);
+        passcodeTextView.setText(!isAppLock() ? title : accountTitle != null ? accountTitle : LocaleController.getString(R.string.AppLocked));
 
-        if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN) {
-            if (retryTextView.getVisibility() != VISIBLE) {
-                numbersFrameLayout.setVisibility(VISIBLE);
-            }
-            passwordEditText.setVisibility(GONE);
-            passwordEditText2.setVisibility(VISIBLE);
-            checkImage.setVisibility(GONE);
-            fingerprintImage.setVisibility(GONE);
-        } else if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD) {
-            passwordEditText.setFilters(new InputFilter[0]);
-            passwordEditText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            numbersFrameLayout.setVisibility(GONE);
-            passwordEditText.setFocusable(true);
-            passwordEditText.setFocusableInTouchMode(true);
-            passwordEditText.setVisibility(VISIBLE);
-            passwordEditText2.setVisibility(GONE);
-            checkImage.setVisibility(VISIBLE);
-            fingerprintImage.setVisibility(fingerprintView.getVisibility());
-        }
+        applyInputType();
         setVisibility(VISIBLE);
         passwordEditText.setTransformationMethod(PasswordTransformationMethod.getInstance());
         passwordEditText.setText("");
@@ -1670,7 +1838,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                             if (onShow != null) {
                                 onShow.run();
                             }
-                            if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD && retryTextView.getVisibility() != VISIBLE && passwordEditText != null) {
+                            if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD && retryTextView.getVisibility() != VISIBLE && passwordEditText != null) {
                                 passwordEditText.requestFocus();
                                 AndroidUtilities.showKeyboard(passwordEditText);
                             }
@@ -1683,7 +1851,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
 
                     float ix;
                     if (!AndroidUtilities.isTablet() && getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                        ix = (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? w / 2f : w) / 2 - dp(30);
+                        ix = (inputType() == SharedConfig.PASSCODE_TYPE_PIN ? w / 2f : w) / 2 - dp(30);
                     } else {
                         ix = w / 2f - dp(29);
                     }
@@ -1733,16 +1901,22 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         final boolean landscape = !AndroidUtilities.isTablet() && getContext().getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
 
         if (border != null) {
-            border.setVisibility(SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD ? VISIBLE : GONE);
+            border.setVisibility(inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD ? VISIBLE : GONE);
+        }
+        if (keyboardSwitch != null) {
+            layoutParams = (LayoutParams) keyboardSwitch.getLayoutParams();
+            layoutParams.topMargin = AndroidUtilities.statusBarHeight + dp(8);
+            ((LayoutParams) accountSwitch.getLayoutParams()).topMargin = layoutParams.topMargin;
+            keyboardSwitch.setLayoutParams(layoutParams);
         }
 
         if (landscape) {
-            imageView.setTranslationX((SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? width / 2f : width) / 2 - dp(29));
+            imageView.setTranslationX((inputType() == SharedConfig.PASSCODE_TYPE_PIN ? width / 2f : width) / 2 - dp(29));
 
             layoutParams = (LayoutParams) passwordFrameLayout.getLayoutParams();
-            layoutParams.width = SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? width / 2 : width;
+            layoutParams.width = inputType() == SharedConfig.PASSCODE_TYPE_PIN ? width / 2 : width;
             layoutParams.height = dp(180);
-            layoutParams.topMargin = (height - dp(140)) / 2 + (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? dp(40) : 0);
+            layoutParams.topMargin = (height - dp(140)) / 2 + (inputType() == SharedConfig.PASSCODE_TYPE_PIN ? dp(40) : 0);
             passwordFrameLayout.setLayoutParams(layoutParams);
 
             layoutParams = (LayoutParams) numbersContainer.getLayoutParams();
@@ -1775,7 +1949,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 }
             }
             layoutParams = (LayoutParams) passwordFrameLayout.getLayoutParams();
-            layoutParams.height = height / 3 + (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PIN ? dp(40) : 0);
+            layoutParams.height = height / 3 + (inputType() == SharedConfig.PASSCODE_TYPE_PIN ? dp(40) : 0);
             layoutParams.width = width;
             layoutParams.topMargin = top;
             layoutParams.leftMargin = left;
@@ -1842,7 +2016,7 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
         getWindowVisibleDisplayFrame(rect);
         keyboardHeight = usableViewHeight - (rect.bottom - rect.top);
 
-        if (SharedConfig.passcodeType == SharedConfig.PASSCODE_TYPE_PASSWORD && (AndroidUtilities.isTablet() || getContext().getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE)) {
+        if (inputType() == SharedConfig.PASSCODE_TYPE_PASSWORD && (AndroidUtilities.isTablet() || getContext().getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE)) {
             int t = 0;
             if (passwordFrameLayout.getTag() != null) {
                 t = (Integer) passwordFrameLayout.getTag();

@@ -127,6 +127,8 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     private final int classGuid;
     private final boolean dialog;
     private boolean applyBackground = true;
+    /** safegram: info texts without the grey divider shadows (the MD3 segmented list draws the background). */
+    public boolean flatShadows;
     private boolean compactTextCells;
     protected Utilities.Callback2<ArrayList<UItem>, UniversalAdapter> fillItems;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -210,12 +212,25 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         }
     }
 
+    /** safegram: a group of ordinary rows under an ordinary header; the AI and translation sheets keep their joined text cards. */
+    private boolean isMd3PlainSection(Section section) {
+        if (!org.telegram.messenger.mod.ModTheme.isMd3()) return false;
+        for (int i = Math.max(0, section.start - itemsOffset); i <= section.end - itemsOffset && i < items.size(); i++) {
+            final UItem item = items.get(i);
+            if (item == null || item.viewType < UItem.factoryViewTypeStartsWith) continue;
+            final UItem.UItemFactory<?> factory = UItem.findFactory(item.viewType);
+            if (factory instanceof TranslateAlert3.Text.Factory || factory instanceof TranslateAlert3.Header.Factory) return false;
+        }
+        return true;
+    }
+
     private void updateReorderSections() {
         if (listView == null) return;
         if (listView.forcedSections == null) listView.forcedSections = new ArrayList<>();
         else listView.forcedSections.clear();
 
         for (Section section : whiteSections) {
+            if (isMd3PlainSection(section)) continue; // safegram: separate tiles, the header above the card
             listView.forcedSections.add(AndroidUtilities.pack(section.start, section.end));
         }
     }
@@ -690,6 +705,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 break;
             case VIEW_TYPE_TEXT:
                 TextCell cell = (TextCell) holder.itemView;
+                cell.setMd3IconCircle(false);
                 if (item.object instanceof TLRPC.Document) {
                     cell.setTextAndSticker(item.text, (TLRPC.Document) item.object, divider);
                 } else if (item.object instanceof String) {
@@ -720,6 +736,9 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 }
                 cell.setDrawLoading(item.locked, 45, true);
                 cell.setEnabled(item.enabled, true);
+                if (item.md3Circle) {
+                    cell.setMd3IconCircle(true);
+                }
                 break;
             case VIEW_TYPE_CHECK:
             case VIEW_TYPE_CHECKRIPPLE:
@@ -803,7 +822,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 }
                 final boolean prev = prevItem != null && !isShadow(prevItem.viewType);
                 final boolean next = nextItem != null && !isShadow(nextItem.viewType);
-                if (listView.hasSections()) {
+                if (listView.hasSections() || flatShadows) {
                     cell3.setBackground(null);
                 } else {
                     int drawable;
@@ -1193,6 +1212,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 viewType == VIEW_TYPE_ICON_TEXT_CHECK ||
                 viewType == VIEW_TYPE_RIGHT_ICON_TEXT ||
                 viewType == VIEW_TYPE_CHECK ||
+                viewType == VIEW_TYPE_CHECKRIPPLE || // safegram: a disabled row drew its switch faded
                 viewType == VIEW_TYPE_RADIO ||
                 viewType == VIEW_TYPE_RADIO_2 ||
                 viewType == VIEW_TYPE_FILTER_CHAT ||

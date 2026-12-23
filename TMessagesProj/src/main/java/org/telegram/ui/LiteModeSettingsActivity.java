@@ -276,12 +276,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
                 items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsTopics"), LiteMode.FLAG_CHAT_FORUM_TWOCOLUMN));
             }
             items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsSpoiler"), LiteMode.FLAG_CHAT_SPOILER));
-            if (SharedConfig.canBlurChat()) {
-                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsBlur2"), LiteMode.FLAG_CHAT_BLUR));
-            }
-            if (Build.VERSION.SDK_INT >= 33 && (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE || BuildVars.DEBUG_PRIVATE_VERSION)) {
-                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsLiquidGlass"), LiteMode.FLAG_LIQUID_GLASS));
-            }
+            // safegram: no blur and no liquid glass options
             items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsScale"), LiteMode.FLAG_CHAT_SCALE));
             if (ThanosEffect.supports()) {
                 items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsThanos"), LiteMode.FLAG_CHAT_THANOS));
@@ -469,7 +464,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             imageView = new ImageView(context);
             ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, PorterDuff.Mode.MULTIPLY);
             imageView.setVisibility(View.GONE);
-            addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), 20, 0, 20, 0));
+            addView(imageView, LayoutHelper.createFrame(24, 24, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT), org.telegram.messenger.mod.ModTheme.side(20), 0, org.telegram.messenger.mod.ModTheme.side(20), 0));
 
             textView = new TextView(context) {
                 @Override
@@ -518,7 +513,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             switchView.setVisibility(GONE);
             switchView.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
             switchView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            addView(switchView, LayoutHelper.createFrame(37, 50, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT), 19, 0, 19, 0));
+            addView(switchView, LayoutHelper.createFrame(37, 50, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT), org.telegram.messenger.mod.ModTheme.isMd3() ? 16 : 19, 0, org.telegram.messenger.mod.ModTheme.isMd3() ? 16 : 19, 0));
 
             checkBoxView = new CheckBox2(context, 21);
             checkBoxView.setColor(Theme.key_radioBackgroundChecked, Theme.key_checkboxDisabled, Theme.key_checkboxCheck);
@@ -555,7 +550,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(dp(org.telegram.messenger.mod.ModTheme.rowDp(50)), MeasureSpec.EXACTLY)
             );
         }
 
@@ -748,7 +743,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             ThemeBind.textColor(headerOnView, Theme.key_windowBackgroundWhiteBlueHeader);
             headerLayout.addView(headerOnView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 17, Gravity.CENTER_VERTICAL, 6, 1, 0, 0));
 
-            addView(headerLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 21, 17, 21, 0));
+            addView(headerLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, org.telegram.messenger.mod.ModTheme.side(21), 17, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
             seekBarView = new SeekBarView(context, true, null);
             seekBarView.setReportChanges(true);
@@ -777,7 +772,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             });
             seekBarView.setProgress(LiteMode.getPowerSaverLevel() / 100F);
             seekBarView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            addView(seekBarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38 + 6, Gravity.TOP, 6, 68, 6, 0));
+            addView(seekBarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38 + 6, Gravity.TOP, org.telegram.messenger.mod.ModTheme.isMd3() ? 8 : 6, 68, org.telegram.messenger.mod.ModTheme.isMd3() ? 8 : 6, 0));
 
             valuesView = new FrameLayout(context);
             valuesView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -821,7 +816,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             rightTextView.setText(LocaleController.getString(R.string.LiteBatteryEnabled));
             valuesView.addView(rightTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
 
-            addView(valuesView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, 21, 52, 21, 0));
+            addView(valuesView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL, org.telegram.messenger.mod.ModTheme.side(21), 52, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
             seekBarAccessibilityDelegate = new IntSeekBarAccessibilityDelegate() {
                 @Override
@@ -1028,7 +1023,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(112), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 122 : 112), MeasureSpec.EXACTLY)
             );
         }
     }

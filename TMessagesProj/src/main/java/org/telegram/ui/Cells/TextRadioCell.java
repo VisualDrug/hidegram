@@ -68,6 +68,7 @@ public class TextRadioCell extends FrameLayout {
 
     public TextRadioCell(Context context, int padding, boolean dialog) {
         super(context);
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
 
         this.padding = padding;
 

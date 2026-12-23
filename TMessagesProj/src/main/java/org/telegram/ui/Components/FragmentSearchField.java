@@ -184,6 +184,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
+    private boolean md3Bar;
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
@@ -197,7 +198,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             );
             bg.draw(canvas);
         }
-        if (blurredBackgroundDrawable != null) {
+        if (blurredBackgroundDrawable != null && !md3Bar) {
             blurredBackgroundDrawable.setBounds(
                     getPaddingLeft() - dp(4),
                     getPaddingTop() - dp(4),
@@ -225,8 +226,9 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             }
         }
         if (bg != null) {
-            if (bg.getAlpha() != (255 - alpha)) {
-                bg.setAlpha(255 - alpha);
+            final int bgAlpha = md3Bar ? 255 : 255 - alpha; // safegram: the MD3 pill has no glass to hand over to
+            if (bg.getAlpha() != bgAlpha) {
+                bg.setAlpha(bgAlpha);
                 changed = true;
             }
         }
@@ -284,6 +286,17 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
         editText.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.5f));
         editText.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         editText.setCursorColor(getThemedColor(Theme.key_groupcreate_cursor));
+        md3Bar = !isWhiteBackground && !isSectionBackground && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+        if (md3Bar) {
+            // safegram: MD3 search bar — full pill on surfaceContainerHigh, onSurfaceVariant icons and hint
+            final int variant = org.telegram.messenger.mod.Md3Palette.onSurfaceVariant();
+            bg = Theme.createRoundRectDrawable(dp(28), org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh());
+            searchIcon.setColorFilter(variant, PorterDuff.Mode.SRC_IN);
+            closeIcon.setColorFilter(variant, PorterDuff.Mode.SRC_IN);
+            editText.setHintTextColor(variant);
+            editText.setTextColor(org.telegram.messenger.mod.Md3Palette.onSurface());
+            editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }

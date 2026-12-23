@@ -78,12 +78,12 @@ public class LogoutActivity extends BaseFragment {
 
         rowCount = 0;
         alternativeHeaderRow = rowCount++;
-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
+        if (org.telegram.messenger.mod.AccountLock.visibleAccountCount() < UserConfig.MAX_ACCOUNT_COUNT) { // safegram: hidden accounts do not count
             addAccountRow = rowCount++;
         } else {
             addAccountRow = -1;
         }
-        if (SharedConfig.passcodeHash.length() <= 0) {
+        if (!org.telegram.messenger.mod.AccountLock.hasLock(currentAccount)) {
             passcodeRow = rowCount++;
         } else {
             passcodeRow = -1;
@@ -147,7 +147,7 @@ public class LogoutActivity extends BaseFragment {
                 }
                 if (freeAccounts > 0 && availableAccount != null) {
                     presentFragment(new LoginActivity(availableAccount));
-                } else if (!UserConfig.hasPremiumOnAccounts()) {
+                } else { // safegram: the same limit sheet whether hidden accounts fill the slots or not
                     LimitReachedBottomSheet limitReachedBottomSheet = new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null);
                     showDialog(limitReachedBottomSheet);
                 }

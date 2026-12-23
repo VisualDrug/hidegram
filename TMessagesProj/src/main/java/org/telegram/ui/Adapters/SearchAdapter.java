@@ -88,7 +88,13 @@ public class SearchAdapter extends RecyclerListView.SelectionAdapter {
         channelId = searchChannelId;
         allowSelf = self;
         allowPhoneNumbers = phones;
-        searchAdapterHelper = new SearchAdapterHelper(true);
+        searchAdapterHelper = new SearchAdapterHelper(true) {
+            @Override
+            protected boolean filter(org.telegram.tgnet.TLObject obj) {
+                // safegram: users of hidden chats stay out of contact search (server results too)
+                return !(obj instanceof TLRPC.User && org.telegram.messenger.mod.ChatPrivacy.isHiddenByUser(UserConfig.selectedAccount, ((TLRPC.User) obj).id));
+            }
+        };
         searchAdapterHelper.setDelegate(new SearchAdapterHelper.SearchAdapterHelperDelegate() {
             @Override
             public void onDataSetChanged(int searchId) {
@@ -149,6 +155,7 @@ public class SearchAdapter extends RecyclerListView.SelectionAdapter {
             }
             final int currentAccount = UserConfig.selectedAccount;
             final ArrayList<TLRPC.TL_contact> contactsCopy = new ArrayList<>(ContactsController.getInstance(currentAccount).contacts);
+            contactsCopy.removeIf(c -> org.telegram.messenger.mod.ChatPrivacy.isHiddenByUser(currentAccount, c.user_id)); // safegram
             searchInProgress = true;
             searchReqId = searchPointer++;
             int searchReqIdFinal = searchReqId;

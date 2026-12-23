@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">تيليجرام</string>
-    <string name="AppNameBeta">(Beta) تيليجرام</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">العربية</string>
     <string name="English">الإنجليزية</string>
     <string name="LanguageNameInEnglish">Arabic</string>
@@ -1191,18 +1191,6 @@
     <string name="TosUpdateDecline">للأسف، لا توجد خيارات أخرى. على عكس التطبيقات الأخرى؛ لا تستخدم تيليجرام بيانات المستخدمين لاستهدافهم بالإعلانات أو لأغراض تجارية أخرى. يخزن تيليجرام فقط المعلومات التي يحتاجها للعمل كخدمة سحابية غنية بالميزات. يمكنك ضبط كيفية استخدام بياناتك في إعدادات الخصوصية والأمان.\n\nإذا لم تكن مرتاحًا لاحتياجات تيليجرام المتواضعة؛ لن نتمكن من تزويدك بهذه الخدمة.</string>
     <string name="TosDeclineDeleteAccount">تحذير، سيؤدي هذا إلى حذف حسابك في تيليجرام بشكل نهائي بالإضافة لجميع البيانات التي تخزنها في سحابة تيليجرام.\n\nهام: يمكنك الإلغاء الآن وتصدير بياناتك قبل حذف حسابك عوضًا عن خسارتها كلها. (للقيام بذلك، افتح النسخة الأخيرة من تيليجرام لسطح المكتب وتوجه إلى الإعدادات &gt; إعدادات متقدمة &gt; تصدير بيانات تيليجرام).</string>
     <!--Intro view-->
-    <string name="Page1Title">تيليجرام</string>
-    <string name="Page2Title">سريع</string>
-    <string name="Page3Title">مجاني</string>
-    <string name="Page4Title">آمن</string>
-    <string name="Page5Title">قوي</string>
-    <string name="Page6Title">تخزين سحابي</string>
-    <string name="Page1Message">تطبيق المراسلة **الأسرعُ** عالميًّا.\nإنه **مجانيٌّ** و**آمنٌ** كذلك.</string>
-    <string name="Page2Message">**تيليجرام** يوصل الرسائل\nأسرع من أي تطبيق آخر.</string>
-    <string name="Page3Message">**تيليجرام** يقدم تخزينًا سحابيًا مجانيًا\nغير محدود للمحادثات والوسائط.</string>
-    <string name="Page4Message">يحمي **تيليجرام** رسائلك\nمن هجمات المخترقين.</string>
-    <string name="Page5Message">لا يفرض **تيليجرام** قيودًا على\nحجم وسائطك ومحادثاتك.</string>
-    <string name="Page6Message">**تيليجرام** يتيح لك الوصول\nلرسائلك من أجهزة متعددة.</string>
     <string name="StartMessaging">بدء المراسلة</string>
     <!--date formatters-->
     <string name="formatterBoostExpired">MMM dd, yyyy</string>
@@ -1243,4 +1231,14 @@
     <string name="RemindTodayAt">\'ذكّرني اليوم عند\' HH:mm</string>
     <string name="RemindDayAt">\'ذكّرني بتاريخ\' d MMM \'عند\' HH:mm</string>
     <string name="RemindDayYearAt">\'ذكّرني بتاريخ\' d MMM yyyy \'عند\' HH:mm</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">عميل غير رسمي لتيليجرام\nيضع الخصوصية أولًا.</string>
+    <string name="HidegramIntro2Title">كلمة مرور لكل حساب</string>
+    <string name="HidegramIntro2Text">الحساب المحمي بكلمة مرور لا يُفتح إلا بها. ويمكنك أيضًا إخفاؤه تمامًا من القائمة.</string>
+    <string name="HidegramIntro3Title">كلمة مرور الطوارئ</string>
+    <string name="HidegramIntro3Text">تبدو كفتح قفل عادي، لكنها تسجّل الخروج من كل الحسابات المحمية بكلمة مرور وتمسح ذاكرة الوسائط المؤقتة.</string>
+    <string name="HidegramIntro4Title">وضع الشبح</string>
+    <string name="HidegramIntro4Text">اقرأ دون إرسال إشعار القراءة، ولا تُظهر أنك متصل أو تكتب.</string>
+    <string name="HidegramIntro5Title">بلا إعلانات</string>
+    <string name="HidegramIntro5Text">الرسائل المموّلة مخفية. وتُزال بيانات الموقع والكاميرا من الصور المرسلة كملفات.</string>
 </resources>

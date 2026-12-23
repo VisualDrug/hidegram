@@ -239,25 +239,19 @@ public class EmojiThemes {
         themeItem.key = ThemeKey.ofEmoticon(themeItem.emoji);
         themeItem.chatTheme = TLRPC.ChatTheme.ofEmoticon(themeItem.emoji);
 
-        ThemeItem blue = new ThemeItem();
-        blue.themeInfo = Theme.getTheme("Blue");
-        blue.accentId = 99;
-        themeItem.items.add(blue);
-
-        ThemeItem day = new ThemeItem();
-        day.themeInfo = Theme.getTheme("Day");
-        day.accentId = 9;
-        themeItem.items.add(day);
-
-        ThemeItem night = new ThemeItem();
-        night.themeInfo = Theme.getTheme("Night");
-        night.accentId = 0;
-        themeItem.items.add(night);
-
-        ThemeItem nightBlue = new ThemeItem();
-        nightBlue.themeInfo = Theme.getTheme("Dark Blue");
-        nightBlue.accentId = 0;
-        themeItem.items.add(nightBlue);
+        // safegram: only the MD3 themes (Day = light, Night = dark); the stock Blue / Dark Blue are mapped to them anyway
+        for (int i = 0; i < 2; i++) {
+            ThemeItem day = new ThemeItem();
+            day.themeInfo = Theme.getTheme("Day");
+            day.accentId = 0;
+            themeItem.items.add(day);
+        }
+        for (int i = 0; i < 2; i++) {
+            ThemeItem night = new ThemeItem();
+            night.themeInfo = Theme.getTheme("Night");
+            night.accentId = 0;
+            themeItem.items.add(night);
+        }
         return themeItem;
     }
 

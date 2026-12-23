@@ -147,11 +147,28 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         }
     }
 
+    /** safegram: set on the main navigation tabs; on the safegram theme they draw the MD3 active indicator. */
+    public boolean md3NavItem;
+    private Paint md3IndicatorPaint;
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
+        final boolean md3 = md3NavItem && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+        textView.setTranslationY(md3 ? dp(6) : 0); // safegram: 4dp between the pill and the label
+        if (md3 && selectedFactor > 0) {
+            // MD3 navigation bar: a 56x32dp secondaryContainer pill behind the icon, growing from the center
+            if (md3IndicatorPaint == null) {
+                md3IndicatorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            }
+            md3IndicatorPaint.setColor(org.telegram.messenger.mod.Md3Palette.secondaryContainer());
+            final float f = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
+            final float halfW = dp(28) * f, halfH = dp(16);
+            final float cx = viewWidth / 2f, cy = dp(16);
+            tmpRectF.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
+            canvas.drawRoundRect(tmpRectF, halfH, halfH, md3IndicatorPaint);
+        } else if (selectedFactor > 0 && !skipDrawSelector) {
             final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
 
             paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
@@ -511,6 +528,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public static GlassTabView createAttachTab(Context context, Theme.ResourcesProvider resourcesProvider) {
         GlassTabView tab = new GlassTabView(context);
+        tab.md3NavItem = true; // safegram: GlassTabView checks the theme itself
         tab.resourcesProvider = resourcesProvider;
         tab.iconJumpsWithoutAnimation = true;
         tab.selfMeasure = true;
@@ -527,6 +545,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public static GlassTabView createAttachBotTab(Context context, Theme.ResourcesProvider resourcesProvider) {
         GlassTabView tab = new GlassTabView(context);
+        tab.md3NavItem = true; // safegram: GlassTabView checks the theme itself
         tab.resourcesProvider = resourcesProvider;
         tab.selfMeasure = true;
         tab.textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);

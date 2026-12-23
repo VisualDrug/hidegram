@@ -303,6 +303,13 @@ public class ProfileActionsView extends View {
                 action.rect.width() / 2.0f * (1.0f - action.getScale()),
                 action.rect.height() / 2.0f * (1.0f - action.getScale())
             );
+            if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: flat tonal buttons
+                paint.setShader(null);
+                paint.setColor(org.telegram.messenger.mod.Md3Palette.secondaryContainer());
+                paint.setAlpha((int) (0xFF * action.getAlpha() * alphaFraction1));
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                continue;
+            }
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1);
                 continue;
@@ -374,7 +381,7 @@ public class ProfileActionsView extends View {
         // over the photo the buttons are the dimmed photo on every Android (see ProfileButtonsGlass): white icons there
         final float useFilledWhiteIcon = !isButtonColorLight ? 1 : MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0, 1);
 
-        final int textColor = ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
+        final int textColor = org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Palette.onSecondaryContainer() : ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
             lastColorFilter = new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN);
@@ -469,7 +476,7 @@ public class ProfileActionsView extends View {
     }
 
     public float getRoundRadius() {
-        return dp(16);
+        return dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 20 : 16);
     }
 
     private Action hit = null;

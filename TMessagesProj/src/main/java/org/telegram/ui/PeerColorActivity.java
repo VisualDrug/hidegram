@@ -1454,6 +1454,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         } else {
             themeInfo = Theme.getTheme(dayThemeName);
         }
+        themeInfo = Theme.md3(themeInfo); // safegram: preview in the MD3 colors
 
         currentColors.clear();
         final String[] wallpaperLink = new String[1];
@@ -2378,6 +2379,15 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
             updateColors();
         }
 
+        /** safegram: in MD3 the icon and text line up with the rows around. */
+        private boolean md3() {
+            return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+        }
+
+        private int textStart() {
+            return dp(md3() ? 66 : 64 + 7);
+        }
+
         private boolean drawableColorSet;
         private int drawableColor;
 
@@ -2530,10 +2540,10 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            DrawableUtils.setBounds(drawable, rtl(dp(64) / 2), getMeasuredHeight() / 2f, Gravity.CENTER);
+            DrawableUtils.setBounds(drawable, rtl(md3() ? dp(27) : dp(64) / 2), getMeasuredHeight() / 2f, Gravity.CENTER);
             drawable.draw(canvas);
             buttonText.ellipsize(getMeasuredWidth() - dp(64 + 7 + 100) - (lock != null ? lock.getIntrinsicWidth() + dp(8) : 0));
-            float textX = LocaleController.isRTL ? getMeasuredWidth() - buttonText.getWidth() - dp(64 + 7) : dp(64 + 7);
+            float textX = LocaleController.isRTL ? getMeasuredWidth() - buttonText.getWidth() - textStart() : textStart();
             buttonText.draw(canvas, textX, getMeasuredHeight() / 2f);
             if (lock != null) {
                 int x = (int) (textX + buttonText.getWidth() + dp(6));

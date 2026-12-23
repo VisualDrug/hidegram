@@ -80,7 +80,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     public boolean allowDrawStories;
     private Integer storiesForceState;
-    private int avatarSizeInDp = 42;
+    private int avatarSizeInDp = org.telegram.messenger.mod.ModTheme.isMd3() ? 38 : 42; // safegram: more air in the header
     public BackupImageView avatarImageView;
     private boolean avatarImageIsHidden;
     private SimpleTextView titleTextView;
@@ -97,7 +97,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private AvatarDrawable avatarDrawable = new AvatarDrawable();
     private int currentAccount = UserConfig.selectedAccount;
     private boolean occupyStatusBar = true;
-    private int leftPadding = dp(8);
+    private int leftPadding = dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 11 : 8); // safegram: air around the avatar inside its pill
     private int rightAvatarPadding = 0;
     StatusDrawable currentTypingDrawable;
 
@@ -780,10 +780,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         final int actionBarHeight = ActionBar.getCurrentActionBarHeight();
-        final int viewTop = (actionBarHeight - avatarImageView.getMeasuredHeight() - 2) / 2 + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
-        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 24);
+        int viewTop = (actionBarHeight - avatarImageView.getMeasuredHeight() - 2) / 2 + (occupyStatusBar ? AndroidUtilities.statusBarHeight : 0);
 
         avatarImageView.layout(1 + leftPadding, 1 + viewTop, 1 + leftPadding + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            viewTop -= (dp(40) - avatarImageView.getMeasuredHeight()) / 2; // safegram: the titles keep the 42dp avatar's line
+        }
+        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 24);
         int l = leftPadding + (avatarImageView.getVisibility() == VISIBLE ? dp(glassMode ? 49.66f : 55) : dp(glassMode ? 13 : 1)) + rightAvatarPadding;
         SimpleTextView titleTextLargerCopyView = this.titleTextLargerCopyView.get();
         if (getSubtitleTextView().getVisibility() != GONE) {

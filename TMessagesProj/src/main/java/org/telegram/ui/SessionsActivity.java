@@ -935,6 +935,10 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
                         textCell.setTag(Theme.key_windowBackgroundWhiteBlueText4);
                         textCell.setTextAndIcon(getString(R.string.AuthAnotherClient), R.drawable.msg_qrcode, !sessions.isEmpty());
                     }
+                    if (org.telegram.messenger.mod.ModTheme.isMd3()) { // under the device icons and names of the other rows
+                        textCell.setOffsetFromImage(72);
+                        textCell.setImageLeft(24);
+                    }
                     break;
                 case VIEW_TYPE_INFO:
                     TextInfoPrivacyCell privacyCell = (TextInfoPrivacyCell) holder.itemView;

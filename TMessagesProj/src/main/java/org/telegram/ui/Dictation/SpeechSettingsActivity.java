@@ -317,6 +317,9 @@ public class SpeechSettingsActivity extends UniversalFragment {
         return link;
     }
 
+    /** safegram: the rows start where the other settings rows do. */
+    static final int SIDE = org.telegram.messenger.mod.ModTheme.side(21);
+
     private View getCompactView() {
         if (compactView == null) {
             final android.widget.LinearLayout col = new android.widget.LinearLayout(getContext());
@@ -332,7 +335,8 @@ public class SpeechSettingsActivity extends UniversalFragment {
                 org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, org.telegram.ui.Components.LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
             col.addView(priv,
                 org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, org.telegram.ui.Components.LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
-            col.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
+            if (!org.telegram.messenger.mod.ModTheme.isMd3()) // safegram: the list draws the card
+                col.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, getResourceProvider()));
             compactView = col;
         }
         return compactView;
@@ -743,7 +747,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
             if (getWidth() <= 0) return nameW;
             final float pillW = Math.max(Math.max(pillTextPaint.measureText(DOWNLOAD), pillTextPaint.measureText(UPDATE)), pillTextPaint.measureText(SELECT)) + dp(28);
             // between the name (its arrow) and the pill: as much as left of the name
-            final float avail = getWidth() - dp(21) - (anchor != null ? dp(18) : 0) - dp(21) - pillW - dp(17);
+            final float avail = getWidth() - dp(SIDE) - (anchor != null ? dp(18) : 0) - dp(SIDE) - pillW - dp(17);
             if (nameW > avail && avail > 0) {
                 namePaint.setTextSize(dp(16) * Math.max(.6f, avail / nameW));
                 nameW = namePaint.measureText(name);
@@ -762,7 +766,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
             super.onLayout(changed, left, top, right, bottom);
             if (anchor != null) {
                 final int w = (int) (fitName() + dp(6 + 12)), h = dp(34), y = Math.round((model == null ? dp(25) : dp(21.5f)) - h / 2f); // [LANG-TWO-LINE] on the name's line
-                final int x = LocaleController.isRTL ? getWidth() - dp(21) - w : dp(21);
+                final int x = LocaleController.isRTL ? getWidth() - dp(SIDE) - w : dp(SIDE);
                 anchor.layout(x - dp(6), y, x + w + dp(6), y + h);
             }
         }
@@ -816,13 +820,13 @@ public class SpeechSettingsActivity extends UniversalFragment {
             sizePaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
             float nameW = fitName();
             final float baseline = nameCy + dp(5.5f) * namePaint.getTextSize() / dp(16);
-            canvas.drawText(name, rtl ? getWidth() - dp(21) - nameW : dp(21), baseline, namePaint);
+            canvas.drawText(name, rtl ? getWidth() - dp(SIDE) - nameW : dp(SIDE), baseline, namePaint);
             if (anchor != null) { // a small ⌄ after the name: it opens the variants
                 // [LANG-ARROW] user 11-25: the permissions' arrow (arrow_more, 16 dp) in the text colour — two stroked lines
                 // with their own joint read crooked
                 if (arrowDrawable == null) arrowDrawable = getContext().getResources().getDrawable(R.drawable.arrow_more).mutate();
                 arrowDrawable.setColorFilter(new android.graphics.PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), android.graphics.PorterDuff.Mode.MULTIPLY));
-                final float ax = rtl ? getWidth() - dp(21) - nameW - dp(11) : dp(21) + nameW + dp(11); // user 11-25: 1 dp closer to the name
+                final float ax = rtl ? getWidth() - dp(SIDE) - nameW - dp(11) : dp(SIDE) + nameW + dp(11); // user 11-25: 1 dp closer to the name
                 final int as = dp(16);
                 arrowDrawable.setBounds(Math.round(ax - as / 2f), Math.round(nameCy - as / 2f), Math.round(ax - as / 2f) + as, Math.round(nameCy - as / 2f) + as);
                 arrowDrawable.draw(canvas);
@@ -831,7 +835,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
             // [LANG-TWO-LINE] the second line: what the row's state is
             final float subRoom = pill() ? dp(130) : dp(64);
             subText.setTextColor(sizePaint.getColor());
-            subText.setBounds(rtl ? subRoom : dp(21), dp(43) - dp(12), rtl ? getWidth() - dp(21) : getWidth() - subRoom, dp(43) + dp(12));
+            subText.setBounds(rtl ? subRoom : dp(SIDE), dp(43) - dp(12), rtl ? getWidth() - dp(SIDE) : getWidth() - subRoom, dp(43) + dp(12));
             subText.draw(canvas);
 
             final float done = downloadedT.set(!pill());
@@ -909,7 +913,7 @@ public class SpeechSettingsActivity extends UniversalFragment {
                 spinLast = 0;
             }
             if (divider) {
-                canvas.drawLine(rtl ? 0 : dp(21), getHeight() - 1, rtl ? getWidth() - dp(21) : getWidth(), getHeight() - 1, Theme.dividerPaint);
+                canvas.drawLine(rtl ? 0 : dp(SIDE), getHeight() - 1, rtl ? getWidth() - dp(SIDE) : getWidth(), getHeight() - 1, Theme.dividerPaint);
             }
         }
     }

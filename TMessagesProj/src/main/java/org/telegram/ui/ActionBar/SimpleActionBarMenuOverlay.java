@@ -72,7 +72,8 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         @Override
         public int getBackgroundColor() {
             final BlurredBackgroundColorProvider base = base();
-            final int menuColor = base != null ? base.getBackgroundColor() : 0;
+            // safegram: one step above the page, as the main menu, or the popup has no shape
+            final int menuColor = org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh() : base != null ? base.getBackgroundColor() : 0;
             if (glassColorsFactor >= 1f || bar == null) {
                 return menuColor;
             }

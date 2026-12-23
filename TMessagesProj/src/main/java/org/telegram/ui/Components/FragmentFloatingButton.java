@@ -71,7 +71,17 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
 
         ScaleStateListAnimator.apply(this);
         if (!isSubButton) {
-            setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+            if (md3()) {
+                // safegram: MD3 FAB is a rounded square
+                setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Shape.FAB : 16));
+                    }
+                });
+            } else {
+                setOutlineProvider(ViewOutlineProviderImpl.BOUNDS_OVAL);
+            }
             setTranslationZ(dpf2(0.5f));
         }
 
@@ -190,15 +200,16 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 setBackground(themedBackground = Theme.createInsetRoundRectDrawable(themedBackgroundPressedColor = pressedColor, rad, dp(6)));
             }
         } else {
-            final int iconColor = Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
+            final boolean md3 = md3();
+            final int iconColor = md3 ? org.telegram.messenger.mod.Md3Palette.onPrimaryContainer() : Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider);
             if (iconColor != themedIconColor || !themedIconColorSet) {
                 themedIconColor = iconColor;
                 themedIconColorSet = true;
                 imageView.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
             }
-            progressView.setProgressColor(Theme.getColor(Theme.key_chats_actionIcon, resourcesProvider));
-            final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            final int pressedColor = Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
+            progressView.setProgressColor(iconColor);
+            final int color = md3 ? org.telegram.messenger.mod.Md3Palette.primaryContainer() : Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+            final int pressedColor = md3 ? androidx.core.graphics.ColorUtils.blendARGB(color, iconColor, 0.12f) : Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resourcesProvider);
             if (recolorBackground) {
                 if (color != themedBackgroundColor || pressedColor != themedBackgroundPressedColor) {
                     themedBackgroundColor = color;
@@ -210,9 +221,15 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
+                setBackground(themedBackground = md3
+                        ? Theme.createSimpleSelectorRoundRectDrawable(dp(org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Shape.FAB : 16), color, pressedColor)
+                        : Theme.createSimpleSelectorCircleDrawable(dp(48), color, pressedColor));
             }
         }
+    }
+
+    private boolean md3() {
+        return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
     }
 
     public static final int SIZE = 48;

@@ -76,7 +76,7 @@ public class PollCreateCheckCell extends FrameLayout {
 
         checkBox = new Switch(context, resourcesProvider);
         checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-        addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 21, 10, 19, 0));
+        addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(21), 10, 19, 0));
         checkBox.setFocusable(false);
     }
 
@@ -93,6 +93,9 @@ public class PollCreateCheckCell extends FrameLayout {
         drawable.setDrawBorder(border);
         imageView.setBackground(drawable);
         imageView.setImageResource(iconResId);
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: white is lost on the light tonal circle
+            imageView.setColorFilter(new android.graphics.PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), android.graphics.PorterDuff.Mode.SRC_IN));
+        }
         checkBox.setChecked(checked, 0, animationsEnabled);
         multilineValueTextView.setText(value);
         checkBox.setContentDescription(text);

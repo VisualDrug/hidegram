@@ -161,6 +161,9 @@ public class FilterTabsView extends FrameLayout {
                 counterResultWidth = !isDefault && isEditing ? dp(TAB_COUNTER_HEIGHT - 5) : 0;
             }
             width += counterResultWidth;
+            if (c > 0 && md3()) {
+                width += dp(7);
+            }
 
             return Math.max(dp(16), width);
         }
@@ -361,6 +364,16 @@ public class FilterTabsView extends FrameLayout {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
             }
+            float md3Selected = currentTab.id == selectedTabId ? 1f : 0f; // safegram: MD3 chip colors
+            final int md3To = manualScrollingToId != -1 ? manualScrollingToId : selectedTabId;
+            final int md3From = manualScrollingToId != -1 ? selectedTabId : previousId;
+            if ((animatingIndicator || manualScrollingToPosition != -1) && (currentTab.id == md3To || currentTab.id == md3From)) {
+                md3Selected = currentTab.id == md3To ? animatingIndicatorProgress : 1f - animatingIndicatorProgress;
+            }
+            if (md3()) {
+                textPaint.setColor(ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.onSurfaceVariant(),
+                        org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), md3Selected));
+            }
             emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);
 
             float counterWidth;
@@ -392,6 +405,9 @@ public class FilterTabsView extends FrameLayout {
 
             tabCounterVisible = (countWidth != 0 && !animateCounterRemove) ? (counterText != null ? 1.0f : editingStartAnimationProgress) : 0;
             tabWidth = currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp(-2 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
+            if (md3() && countWidth != 0 && !animateCounterRemove) {
+                tabWidth += dp(7); // safegram: the chip ends as far from the counter as it starts from the label
+            }
             float textX = (getMeasuredWidth() - tabWidth) / 2f;
             if (animateTextX) {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
@@ -464,6 +480,12 @@ public class FilterTabsView extends FrameLayout {
                     }
                 } else {
                     counterPaint.setColor(textPaint.getColor());
+                }
+                if (md3()) { // safegram: a small tonal counter
+                    counterPaint.setColor(ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.surfaceContainerHighest(),
+                            org.telegram.messenger.mod.Md3Palette.primary(), md3Selected));
+                    textCounterPaint.setColor(ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.onSurfaceVariant(),
+                            org.telegram.messenger.mod.Md3Palette.onPrimary(), md3Selected));
                 }
 
                 float x;
@@ -1112,10 +1134,13 @@ public class FilterTabsView extends FrameLayout {
         });
         ItemTouchHelper itemTouchHelper = new ItemTouchHelper(new TouchHelperCallback());
         itemTouchHelper.attachToRecyclerView(listView);
-        listViewPaddingH = Math.max(0, dp(23.5f - TAB_PADDING_WIDTH / 2f));
+        listViewPaddingH = md3() ? dp(16 - 3) : Math.max(0, dp(23.5f - TAB_PADDING_WIDTH / 2f)); // safegram: chips start at 16dp
         listView.setPadding(listViewPaddingH, 0, listViewPaddingH, 0);
         listView.setClipToPadding(false);
         listView.setDrawSelectorBehind(true);
+        if (md3()) {
+            listView.setSelectorDrawableColor(0); // safegram: no ripple circle growing inside a chip
+        }
         adapter = new ListAdapter(context);
         adapter.setHasStableIds(true);
         listView.setAdapter(adapter);
@@ -1298,8 +1323,24 @@ public class FilterTabsView extends FrameLayout {
 
     BlurredBackgroundDrawable blurredBackgroundDrawable;
 
+    private int appliedMd3Color = 0; // 0: Telegram's background, otherwise the MD3 surface color in use
+
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
-        setBackground(blurredBackgroundDrawable = drawable);
+        blurredBackgroundDrawable = drawable;
+        appliedMd3Color = 0;
+        setBackground(drawable);
+        syncMd3Background();
+    }
+
+    /** safegram: flat MD3 tab row in the MD3 theme; follows theme changes without a restart. */
+    private void syncMd3Background() {
+        final int want = md3() ? org.telegram.messenger.mod.Md3Palette.surface() : 0;
+        if (want == appliedMd3Color) {
+            return;
+        }
+        appliedMd3Color = want;
+        onSizeChanged(getWidth(), getHeight(), getWidth(), getHeight()); // the clip shape depends on the theme too
+        setBackground(want == 0 ? blurredBackgroundDrawable : new android.graphics.drawable.ColorDrawable(want));
     }
 
     public void scrollToTab(Tab tab, int position) {
@@ -1529,7 +1570,7 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (child == listView) {
+        if (child == listView && !md3()) {
             drawSelector(canvas);
         }
         long newTime = SystemClock.elapsedRealtime();
@@ -1583,6 +1624,40 @@ public class FilterTabsView extends FrameLayout {
             invalidate();
         }
         return result;
+    }
+
+    private boolean md3() {
+        return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+    }
+
+    private Paint md3ChipPaint;
+    private float md3IndicatorLeft, md3IndicatorRight;
+
+    /** safegram: MD3 filter chips — a tonal pill per tab, the selected one turns primaryContainer. */
+    private void drawMd3Chips(Canvas canvas) {
+        if (md3ChipPaint == null) {
+            md3ChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        final float cy = listView.getTop() + listView.getMeasuredHeight() / 2f, half = dp(16);
+        final boolean switching = animatingIndicator || manualScrollingToPosition != -1;
+        final int from = manualScrollingToId != -1 ? selectedTabId : previousId;
+        final int to = manualScrollingToId != -1 ? manualScrollingToId : selectedTabId;
+        for (int i = 0; i < listView.getChildCount(); i++) {
+            final View child = listView.getChildAt(i);
+            if (!(child instanceof TabView) || ((TabView) child).currentTab == null) {
+                continue;
+            }
+            final int id = ((TabView) child).currentTab.id;
+            float selected = id == selectedTabId ? 1f : 0f;
+            if (switching && (id == from || id == to)) {
+                selected = id == to ? animatingIndicatorProgress : 1f - animatingIndicatorProgress;
+            }
+            md3ChipPaint.setColor(ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh(),
+                    org.telegram.messenger.mod.Md3Palette.primaryContainer(), selected));
+            md3ChipPaint.setAlpha((int) (255 * listView.getAlpha()));
+            final float x = listView.getX() + child.getX();
+            canvas.drawRoundRect(x + dp(3), cy - half, x + child.getWidth() - dp(3), cy + half, half, half, md3ChipPaint);
+        }
     }
 
     private void drawSelector(Canvas canvas) {
@@ -1646,9 +1721,18 @@ public class FilterTabsView extends FrameLayout {
 
             final float add = additionalTabWidth / 2f;
 
+            final boolean md3 = md3();
             final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
-            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
+            if (md3) {
+                // safegram: the selected chip is drawn in dispatchDraw, under the labels, in view coordinates
+                md3IndicatorLeft = listView.getTranslationX() + indicatorX - add;
+                md3IndicatorRight = listView.getTranslationX() + indicatorX + indicatorWidth + add;
+                canvas.restore();
+                return;
+            } else {
+                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));
+                selectorDrawable.setAlpha(31);
+            }
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1660,15 +1744,25 @@ public class FilterTabsView extends FrameLayout {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         clipPath.rewind();
-        clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
-            dp(16), dp(16), Path.Direction.CW);
+        if (md3()) {
+            clipPath.addRect(0, 0, w, h, Path.Direction.CW);
+        } else {
+            clipPath.addRoundRect(dp(9), dp(9), w - dp(9), h - dp(9),
+                dp(16), dp(16), Path.Direction.CW);
+        }
     }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        syncMd3Background();
         canvas.save();
         canvas.clipPath(clipPath);
+        if (md3()) {
+            drawMd3Chips(canvas);
+        }
         super.dispatchDraw(canvas);
+        if (md3()) {
+        }
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();
             Theme.dividerPaint.setAlpha((int) (wasAlpha * unreadOnlyBannerProgress));

@@ -73,14 +73,14 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
     }
 
     public int getCount() {
-        if (deleted) {
+        if (deleted || org.telegram.messenger.mod.AccountLock.hasLock(accountInstance.getCurrentAccount())) { // safegram: a locked account shows nothing on the home screen
             return 1;
         }
         return dids.size() + 1;
     }
 
     public RemoteViews getViewAt(int position) {
-        if (deleted) {
+        if (deleted || org.telegram.messenger.mod.AccountLock.hasLock(accountInstance.getCurrentAccount())) { // safegram: a locked account shows nothing on the home screen
             RemoteViews rv = new RemoteViews(mContext.getPackageName(), R.layout.widget_deleted);
             rv.setTextViewText(R.id.widget_deleted_text, LocaleController.getString(R.string.WidgetLoggedOff));
             return rv;
@@ -384,8 +384,9 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
     public void onDataSetChanged() {
         dids.clear();
         messageObjects.clear();
-        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated()) {
-            return;
+        if (accountInstance == null || !accountInstance.getUserConfig().isClientActivated()
+                || org.telegram.messenger.mod.AccountLock.hasLock(accountInstance.getCurrentAccount())) {
+            return; // safegram: a locked account shows nothing on the home screen
         }
         ArrayList<TLRPC.User> users = new ArrayList<>();
         ArrayList<TLRPC.Chat> chats = new ArrayList<>();
@@ -393,6 +394,8 @@ class ChatsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
         accountInstance.getMessagesStorage().getWidgetDialogs(appWidgetId, 0, dids, dialogs, messages, users, chats);
         accountInstance.getMessagesController().putUsers(users, true);
         accountInstance.getMessagesController().putChats(chats, true);
+        final int account = accountInstance.getCurrentAccount();
+        dids.removeIf(did -> org.telegram.messenger.mod.ChatPrivacy.isHidden(account, did));
         messageObjects.clear();
         for (int a = 0, N = messages.size(); a < N; a++) {
             MessageObject messageObject = new MessageObject(accountInstance.getCurrentAccount(), messages.valueAt(a), (LongSparseArray<TLRPC.User>) null, null, false, true);

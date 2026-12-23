@@ -544,7 +544,7 @@ public class SharedConfig {
                 pushAuthKey = Base64.decode(authKeyString, Base64.DEFAULT);
             }
 
-            if (passcodeHash.length() > 0 && lastPauseTime == 0) {
+            if ((passcodeHash.length() > 0 || org.telegram.messenger.mod.AccountLock.anyLocked()) && lastPauseTime == 0) {
                 lastPauseTime = (int) (SystemClock.elapsedRealtime() / 1000 - 60 * 10);
             }
 
@@ -642,7 +642,7 @@ public class SharedConfig {
             archiveHidden = preferences.getBoolean("archiveHidden", false);
             distanceSystemType = preferences.getInt("distanceSystemType", 0);
             keepMedia = preferences.getInt("keep_media", CacheByChatsController.KEEP_MEDIA_ONE_MONTH);
-            debugWebView = preferences.getBoolean("debugWebView", false);
+            debugWebView = BuildVars.DEBUG_VERSION && preferences.getBoolean("debugWebView", false); // safegram: never in release
             widgetStaticLayers = preferences.getBoolean("widgetStaticLayers", true);
             lastKeepMediaCheckTime = preferences.getInt("lastKeepMediaCheckTime", 0);
             lastLogsCheckTime = preferences.getInt("lastLogsCheckTime", 0);
@@ -729,12 +729,31 @@ public class SharedConfig {
                     passcodeRetryInMs = 25000;
                     break;
                 default:
-                    passcodeRetryInMs = 30000;
+                    // safegram: the wait doubles after each further miss, up to an hour, so guessing a PIN takes months
+                    passcodeRetryInMs = Math.min(30000L << Math.min(badPasscodeTries - 8, 7), 60 * 60 * 1000L);
                     break;
             }
             lastUptimeMillis = SystemClock.elapsedRealtime();
         }
         saveConfig();
+    }
+
+    /**
+     * tgmod: the passcode retry wait still left, counted down like the lock screen does.
+     * After a reboot elapsedRealtime starts again from zero: the saved wait then goes on from now
+     * instead of growing by the old uptime.
+     */
+    public static long passcodeRetryLeftMs() {
+        if (passcodeRetryInMs <= 0) {
+            return 0;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (now > lastUptimeMillis) {
+            passcodeRetryInMs = Math.max(0, passcodeRetryInMs - (now - lastUptimeMillis));
+        }
+        lastUptimeMillis = now;
+        saveConfig();
+        return passcodeRetryInMs;
     }
 
     public static boolean isAutoplayVideo() {
@@ -842,7 +861,7 @@ public class SharedConfig {
                     System.arraycopy(passcodeSalt, 0, bytes, 0, 16);
                     System.arraycopy(passcodeBytes, 0, bytes, 16, passcodeBytes.length);
                     System.arraycopy(passcodeSalt, 0, bytes, passcodeBytes.length + 16, 16);
-                    passcodeHash = Utilities.bytesToHex(Utilities.computeSHA256(bytes, 0, bytes.length));
+                    passcodeHash = org.telegram.messenger.mod.PasswordHash.hash(passcode, passcodeSalt);
                     saveConfig();
                 } catch (Exception e) {
                     FileLog.e(e);
@@ -851,13 +870,15 @@ public class SharedConfig {
             return result;
         } else {
             try {
-                byte[] passcodeBytes = passcode.getBytes("UTF-8");
-                byte[] bytes = new byte[32 + passcodeBytes.length];
-                System.arraycopy(passcodeSalt, 0, bytes, 0, 16);
-                System.arraycopy(passcodeBytes, 0, bytes, 16, passcodeBytes.length);
-                System.arraycopy(passcodeSalt, 0, bytes, passcodeBytes.length + 16, 16);
-                String hash = Utilities.bytesToHex(Utilities.computeSHA256(bytes, 0, bytes.length));
-                return passcodeHash.equals(hash);
+                // safegram: PBKDF2; an old SHA-256 hash still opens once and is upgraded
+                if (!org.telegram.messenger.mod.PasswordHash.matches(passcodeHash, passcode, passcodeSalt)) {
+                    return false;
+                }
+                if (!org.telegram.messenger.mod.PasswordHash.isCurrent(passcodeHash)) {
+                    passcodeHash = org.telegram.messenger.mod.PasswordHash.hash(passcode, passcodeSalt);
+                    saveConfig();
+                }
+                return true;
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -1091,6 +1112,10 @@ public class SharedConfig {
     }
 
     public static void toggleDebugWebView() {
+        if (!BuildVars.DEBUG_VERSION) { // safegram: WebView remote debugging is not available in release
+            debugWebView = false;
+            return;
+        }
         debugWebView = !debugWebView;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             WebView.setWebContentsDebuggingEnabled(debugWebView);

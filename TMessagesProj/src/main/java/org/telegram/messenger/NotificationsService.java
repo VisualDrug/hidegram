@@ -19,10 +19,28 @@ public class NotificationsService extends Service {
     public void onCreate() {
         super.onCreate();
         ApplicationLoader.postInitApplication();
+        startInForeground();
+    }
+
+    /** safegram: a plain background service is killed within a minute on Android 8+; a foreground one stays. */
+    private void startInForeground() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                startForeground(org.telegram.messenger.mod.ModNotifications.SERVICE_NOTIFICATION_ID,
+                        org.telegram.messenger.mod.ModNotifications.serviceNotification(),
+                        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(org.telegram.messenger.mod.ModNotifications.SERVICE_NOTIFICATION_ID,
+                        org.telegram.messenger.mod.ModNotifications.serviceNotification());
+            }
+        } catch (Throwable e) {
+            FileLog.e(e); // not allowed from the background (battery optimization on): runs as a plain service
+        }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        startInForeground();
         return START_STICKY;
     }
 

@@ -1470,12 +1470,26 @@ public class LocaleController {
     }
 
     private String getStringInternal(String key, String fallback, int res) {
+        if ("AppName".equals(key) || "AppNameBeta".equals(key) || res == R.string.AppName || res == R.string.AppNameBeta) {
+            return "hidegram"; // the server language pack would say "Telegram"
+        }
         final String value = getStringV2(key, res, fallback);
         if (value == null) {
             return "LOC_ERR:" + key;
         }
+        if (key != null && SAFEGRAM_BRANDED.contains(key) || res != 0 && SAFEGRAM_BRANDED_RES.contains(res)) {
+            return value.replace("Telegram", "hidegram"); // the app itself, not the service
+        }
         return value;
     }
+
+    /** Strings that name this app (lock screen, passcode, version), where "Telegram" means safegram. */
+    private static final java.util.Set<String> SAFEGRAM_BRANDED = new java.util.HashSet<>(java.util.Arrays.asList(
+            "UnlockToUse", "AppLocked", "TelegramVersion", "EnterYourPasscodeInfo", "EnterYourTelegramPasscode",
+            "CreatePasscodeInfoPIN", "CreatePasscodeInfoPassword", "ChangePasscodeInfo"));
+    private static final java.util.Set<Integer> SAFEGRAM_BRANDED_RES = new java.util.HashSet<>(java.util.Arrays.asList(
+            R.string.UnlockToUse, R.string.AppLocked, R.string.TelegramVersion, R.string.EnterYourPasscodeInfo, R.string.EnterYourTelegramPasscode,
+            R.string.CreatePasscodeInfoPIN, R.string.CreatePasscodeInfoPassword, R.string.ChangePasscodeInfo));
 
     public static String getServerString(String key) {
         String value = getInstance().localizationExternal.getByResName(key);

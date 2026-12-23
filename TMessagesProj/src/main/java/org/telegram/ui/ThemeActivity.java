@@ -15,7 +15,6 @@ import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.app.Dialog;
-import android.app.TimePickerDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -302,6 +301,11 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         void onSizeChanged();
     }
 
+    /** safegram: margin of the sliders in their card, so the track starts on the line of the row texts. */
+    private static int sliderPad() {
+        return org.telegram.messenger.mod.ModTheme.isMd3() ? 8 : 5;
+    }
+
     private class TextSizeCell extends FrameLayout implements Theme.Colorable {
 
         private ThemePreviewMessagesCell messagesCell;
@@ -345,7 +349,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 }
             });
             sizeBar.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 5, 5, 39, 0));
+            addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, sliderPad(), sliderPad(), 39 + sliderPad() - 5, 0));
 
             final boolean showCompactMode = BuildVars.DEBUG_PRIVATE_VERSION;
             compactModeCell = new TextCheckCell(context);
@@ -372,13 +376,25 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                 messagesCell.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             }
-            addView(messagesCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 53 + (showCompactMode ? 50 : 0), 0, 0));
+            final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3(); // safegram: the chat area sits inside the card, not edge to edge
+            final int side = md3 ? 16 : 0;
+            if (md3) {
+                messagesCell.setClipToOutline(true);
+                messagesCell.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
+                    }
+                });
+            }
+            addView(messagesCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, side, 48 + sliderPad() + (showCompactMode ? 50 : 0), side, side));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
-            canvas.drawText("" + SharedConfig.fontSize, getMeasuredWidth() - dp(39), dp(28), textPaint);
+            final String value = "" + SharedConfig.fontSize;
+            canvas.drawText(value, sliderPad() == 5 ? getMeasuredWidth() - dp(39) : getMeasuredWidth() - dp(16) - textPaint.measureText(value), dp(23 + sliderPad()), textPaint);
         }
 
         @Override
@@ -474,13 +490,14 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 }
             });
             sizeBar.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 5, 5, 39, 0));
+            addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, sliderPad(), sliderPad(), 39 + sliderPad() - 5, sliderPad() == 5 ? 0 : sliderPad()));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
             textPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteValueText));
-            canvas.drawText("" + SharedConfig.bubbleRadius, getMeasuredWidth() - dp(39), dp(28), textPaint);
+            final String value = "" + SharedConfig.bubbleRadius;
+            canvas.drawText(value, sliderPad() == 5 ? getMeasuredWidth() - dp(39) : getMeasuredWidth() - dp(16) - textPaint.measureText(value), dp(23 + sliderPad()), textPaint);
         }
 
         @Override
@@ -742,23 +759,9 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             chatListInfoRow = rowCount++;
 
             themePreviewRow = rowCount++;
-            themeHeaderRow = rowCount++;
-            themeListRow = rowCount++;
-            hasThemeAccents = Theme.getCurrentTheme().hasAccentColors();
-            if (themesHorizontalListCell != null) {
-                themesHorizontalListCell.setDrawDivider(hasThemeAccents);
-            }
-            if (hasThemeAccents) {
-                themeAccentListRow = rowCount++;
-            }
+            // safegram: no theme list, accents or theme editor: the app themes are MD3 light and dark
+            hasThemeAccents = false;
             bubbleRadiusInfoRow = rowCount++;
-
-            Theme.ThemeInfo themeInfo = Theme.getCurrentTheme();
-            Theme.ThemeAccent accent = themeInfo.getAccent(false);
-            if (themeInfo.themeAccents != null && !themeInfo.themeAccents.isEmpty() && accent != null && accent.id >= 100) {
-                editThemeRow = rowCount++;
-            }
-            createNewThemeRow = rowCount++;
             lastShadowRow = rowCount++;
         } else if (currentType == THEME_TYPE_BASIC) {
             textSizeHeaderRow = rowCount++;
@@ -766,10 +769,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             backgroundRow = rowCount++;
             changeUserColor = rowCount++;
             newThemeInfoRow = rowCount++;
-            themeHeaderRow = rowCount++;
-
-            themeListRow2 = rowCount++;
-            themeInfoRow = rowCount++;
+            // safegram: no theme strip, the only themes are MD3 light and dark
 
             bubbleRadiusHeaderRow = rowCount++;
             bubbleRadiusRow = rowCount++;
@@ -779,9 +779,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             chatListRow = rowCount++;
             chatListInfoRow = rowCount++;
 
-            appIconHeaderRow = rowCount++;
-            appIconSelectorRow = rowCount++;
-            appIconShadowRow = rowCount++;
+            // safegram: no app icon picker, its icons are Telegram's and would replace the safegram one
 
             swipeGestureHeaderRow = rowCount++;
             swipeGestureRow = rowCount++;
@@ -838,18 +836,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 automaticBrightnessRow = rowCount++;
                 automaticBrightnessInfoRow = rowCount++;
             }
-            if (Theme.selectedAutoNightType != Theme.AUTO_NIGHT_TYPE_NONE) {
-                preferedHeaderRow = rowCount++;
-                themeListRow = rowCount++;
-                hasThemeAccents = Theme.getCurrentNightTheme().hasAccentColors();
-                if (themesHorizontalListCell != null) {
-                    themesHorizontalListCell.setDrawDivider(hasThemeAccents);
-                }
-                if (hasThemeAccents) {
-                    themeAccentListRow = rowCount++;
-                }
-                themeInfoRow = rowCount++;
-            }
+            // safegram: no night theme picker, night mode is always the MD3 dark theme
         }
 
         if (themesHorizontalListCell != null) {
@@ -1183,7 +1170,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                     }
 
                     boolean toDark;
-                    if (toDark = dayThemeName.equals(themeInfo.getKey())) {
+                    if (toDark = !themeInfo.isDark()) { // safegram: by darkness, the active theme is MD3 "Day", not the stock day theme name
                         themeInfo = Theme.getTheme(nightThemeName);
                     } else {
                         themeInfo = Theme.getTheme(dayThemeName);
@@ -1565,27 +1552,19 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 if (getParentActivity() == null) {
                     return;
                 }
-                int currentHour;
-                int currentMinute;
-                if (position == scheduleFromRow) {
-                    currentHour = Theme.autoNightDayStartTime / 60;
-                    currentMinute = (Theme.autoNightDayStartTime - currentHour * 60);
-                } else {
-                    currentHour = Theme.autoNightDayEndTime / 60;
-                    currentMinute = (Theme.autoNightDayEndTime - currentHour * 60);
-                }
+                final boolean from = position == scheduleFromRow;
                 final TextSettingsCell cell = (TextSettingsCell) view;
-                TimePickerDialog dialog = new TimePickerDialog(getParentActivity(), (view1, hourOfDay, minute) -> {
-                    int time = hourOfDay * 60 + minute;
-                    if (position == scheduleFromRow) {
+                final String title = from ? getString("AutoNightFrom", R.string.AutoNightFrom) : getString("AutoNightTo", R.string.AutoNightTo);
+                org.telegram.messenger.mod.Md3Dialogs.showTimePicker(getParentActivity(), title, from ? Theme.autoNightDayStartTime : Theme.autoNightDayEndTime, time -> {
+                    if (from) {
                         Theme.autoNightDayStartTime = time;
-                        cell.setTextAndValue(getString("AutoNightFrom", R.string.AutoNightFrom), String.format("%02d:%02d", hourOfDay, minute), true);
                     } else {
                         Theme.autoNightDayEndTime = time;
-                        cell.setTextAndValue(getString("AutoNightTo", R.string.AutoNightTo), String.format("%02d:%02d", hourOfDay, minute), true);
                     }
-                }, currentHour, currentMinute, true);
-                showDialog(dialog);
+                    cell.setTextAndValue(title, String.format("%02d:%02d", time / 60, time % 60), true);
+                    Theme.saveAutoNightThemeConfig();
+                    Theme.checkAutoNightThemeConditions(true);
+                });
             } else if (position == scheduleUpdateLocationRow) {
                 updateSunTime(null, true);
             } else if (position == createNewThemeRow) {
@@ -1630,6 +1609,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
     public boolean isSupportEdgeToEdge() {
         return true;
     }
+
 
     private void editTheme() {
         Theme.ThemeInfo currentTheme = Theme.getCurrentTheme();
@@ -2744,7 +2724,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                         }
                         checkCell.setTextAndValueAndIconAndCheck(getString("AutoNightTheme", R.string.AutoNightTheme), value, R.drawable.menu_night_mode_24, enabled, 0, false, true);
                     } else if (position == browserRow) {
-                        checkCell.setTextAndValueAndIconAndCheck(getString(R.string.InappBrowser), getString(R.string.InappBrowserInfo), R.drawable.msg2_language, getMessagesController().isWebBrowserInAppEnabled(), 0, false, true);
+                        checkCell.setTextAndValueAndIconAndCheck(getString(R.string.InappBrowser), getString(R.string.InappBrowserInfo), R.drawable.msg2_language, getMessagesController().isWebBrowserInAppEnabled(), 0, true, true); // safegram: multiline, the info text was cut
                     }
                     break;
                 }

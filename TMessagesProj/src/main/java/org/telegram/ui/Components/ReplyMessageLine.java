@@ -573,7 +573,7 @@ public class ReplyMessageLine {
 
     public void drawLine(Canvas canvas, RectF rect, float alpha) {
         checkThemedDefault();
-        final int rad = (int) Math.floor(SharedConfig.bubbleRadius / (sponsored ? 2f : 3f));
+        final int rad = org.telegram.messenger.mod.ModTheme.isMd3() ? 12 : (int) Math.floor(SharedConfig.bubbleRadius / (sponsored ? 2f : 3f)); // safegram: the stripe follows the 12dp block
         final float lineRight = rect.left + Math.max(dp(3), dp(2 * rad));
 
         final int c1 = color1Animated.set(color1);
@@ -646,6 +646,13 @@ public class ReplyMessageLine {
         }
     }
 
+    // safegram: MD3 reply, quote, link and contact blocks are 12dp on every corner
+    private void md3Radii() {
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            java.util.Arrays.fill(radii, AndroidUtilities.dp(12));
+        }
+    }
+
     public void drawBackground(Canvas canvas, RectF rect, float leftRad, float rightRad, float bottomRad, float alpha) {
         drawBackground(canvas, rect, leftRad, rightRad, bottomRad, alpha, false, false);
     }
@@ -655,6 +662,7 @@ public class ReplyMessageLine {
         radii[2] = radii[3] = AndroidUtilities.dp(rightRad);
         radii[4] = radii[5] = AndroidUtilities.dp(bottomRad);
         radii[6] = radii[7] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(bottomRad));
+        md3Radii();
         drawBackground(canvas, rect, alpha, hasQuote, emojiOnly);
     }
 
@@ -770,6 +778,7 @@ public class ReplyMessageLine {
         radii[2] = radii[3] = AndroidUtilities.dp(rightRad);
         radii[4] = radii[5] = AndroidUtilities.dp(bottomRad);
         radii[6] = radii[7] = Math.max(AndroidUtilities.dp((int) Math.floor(SharedConfig.bubbleRadius / 3f)), AndroidUtilities.dp(bottomRad));
+        md3Radii();
 
         if (loading || backgroundLoadingDrawable != null && backgroundLoadingDrawable.isDisappearing()) {
             if (backgroundLoadingDrawable == null) {

@@ -166,6 +166,10 @@ public class SecretChatHelper extends BaseController {
         if (!(encryptedChat instanceof TLRPC.TL_encryptedChat)) {
             return;
         }
+        if (resendMessage == null && (org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.GHOST_READ)
+                || org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.GHOST_VOICE))) {
+            return; // safegram ghost mode: opening self-destructing media does not tell the other side
+        }
         TLRPC.TL_decryptedMessageService reqSend = new TLRPC.TL_decryptedMessageService();
         TLRPC.Message message;
 
@@ -1593,30 +1597,15 @@ public class SecretChatHelper extends BaseController {
                 keyToDecrypt = chat.future_auth_key;
                 new_key_used = true;
             }
-            int mtprotoVersion = 2;
             int decryptedWithVersion = 2;
 
             if (keyToDecrypt != null) {
                 byte[] messageKey = is.readData(16, false);
 
                 boolean incoming = chat.admin_id == getUserConfig().getClientUserId();
-                boolean tryAnotherDecrypt = true;
-                if (decryptedWithVersion == 2 && chat.mtproto_seq != 0) {
-                    tryAnotherDecrypt = false;
-                }
-
-                if (!decryptWithMtProtoVersion(is, keyToDecrypt, messageKey, mtprotoVersion, incoming, tryAnotherDecrypt)) {
-                    if (mtprotoVersion == 2) {
-                        decryptedWithVersion = 1;
-                        if (!tryAnotherDecrypt || !decryptWithMtProtoVersion(is, keyToDecrypt, messageKey, 1, incoming, false)) {
-                            return null;
-                        }
-                    } else {
-                        decryptedWithVersion = 2;
-                        if (!decryptWithMtProtoVersion(is, keyToDecrypt, messageKey, 2, incoming, true)) {
-                            return null;
-                        }
-                    }
+                // safegram: only MTProto 2.0; the SHA-1 based 1.0 format is never accepted (no downgrade)
+                if (!decryptWithMtProtoVersion(is, keyToDecrypt, messageKey, 2, incoming, false)) {
+                    return null;
                 }
 
                 TLObject object = TLClassStore.Instance().TLdeserialize(is, is.readInt32(false), false);
@@ -1646,9 +1635,6 @@ public class SecretChatHelper extends BaseController {
                         FileLog.d("got message with in_seq = " + layer.in_seq_no + " out_seq = " + layer.out_seq_no);
                     }
                     if (layer.out_seq_no <= chat.seq_in) {
-                        return null;
-                    }
-                    if (decryptedWithVersion == 1 && chat.mtproto_seq != 0 && layer.out_seq_no >= chat.mtproto_seq) {
                         return null;
                     }
                     if (chat.seq_in != layer.out_seq_no - 2) {

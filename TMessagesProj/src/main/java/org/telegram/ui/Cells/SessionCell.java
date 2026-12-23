@@ -90,7 +90,7 @@ public class SessionCell extends FrameLayout {
 
             imageView = new BackupImageView(context);
             imageView.setRoundRadius(dp(10));
-            addView(imageView, LayoutHelper.createFrame(20, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : 21), 13, (LocaleController.isRTL ? 21 : 0), 0));
+            addView(imageView, LayoutHelper.createFrame(20, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : org.telegram.messenger.mod.ModTheme.side(21)), 13, (LocaleController.isRTL ? org.telegram.messenger.mod.ModTheme.side(21) : 0), 0));
         } else {
             placeholderImageView = new BackupImageView(context);
             placeholderImageView.setRoundRadius(dp(10));
@@ -131,11 +131,11 @@ public class SessionCell extends FrameLayout {
         int leftMargin;
         int rightMargin;
         if (LocaleController.isRTL) {
-            rightMargin = type == 0 ? 72 : 21;
-            leftMargin = 21;
+            rightMargin = type == 0 ? 72 : org.telegram.messenger.mod.ModTheme.side(21);
+            leftMargin = org.telegram.messenger.mod.ModTheme.side(21);
         } else {
-            leftMargin = type == 0 ? 72 : 21;
-            rightMargin = 21;
+            leftMargin = type == 0 ? 72 : org.telegram.messenger.mod.ModTheme.side(21);
+            rightMargin = org.telegram.messenger.mod.ModTheme.side(21);
         }
 
         detailTextView = new TextView(context);

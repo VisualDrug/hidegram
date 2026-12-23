@@ -160,6 +160,24 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     AnimatedTextView titleView;
     ActionBarAnimatedSubtitleOverlayContainer subtitleOverlayContainer;
     ImageView telegramLogoView;
+
+    /** safegram: "safegram" drawn in white (tinted by the color filter) on a 90x22dp canvas, left-aligned. */
+    private static android.graphics.Bitmap appNameBitmap() {
+        int w = dp(90), h = dp(22);
+        android.text.TextPaint paint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(AndroidUtilities.bold());
+        paint.setColor(0xffffffff);
+        paint.setTextSize(dp(20));
+        String text = "hidegram";
+        float width = paint.measureText(text);
+        if (width > w) {
+            paint.setTextSize(paint.getTextSize() * w / width);
+        }
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint.FontMetrics fm = paint.getFontMetrics();
+        new android.graphics.Canvas(bitmap).drawText(text, 0, (h - fm.ascent - fm.descent) / 2f, paint);
+        return bitmap;
+    }
     ImageView emojiStatusView;
     AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable statusDrawable;
     boolean drawCircleForce;
@@ -336,7 +354,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         telegramLogoView = new ImageView(context);
         telegramLogoView.setContentDescription(getString(R.string.AppName));
         telegramLogoView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        telegramLogoView.setImageResource(R.drawable.telegram_logo_2);
+        telegramLogoView.setImageBitmap(appNameBitmap()); // safegram: app name as text instead of the Telegram wordmark
         telegramLogoView.setColorFilter(getTextLogoColor(), PorterDuff.Mode.MULTIPLY);
         telegramLogoView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         telegramLogoView.setFocusableInTouchMode(true);

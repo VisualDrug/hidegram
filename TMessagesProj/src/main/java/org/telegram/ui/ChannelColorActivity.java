@@ -2679,6 +2679,7 @@ public class ChannelColorActivity extends BaseFragment implements NotificationCe
         } else {
             themeInfo = Theme.getTheme(dayThemeName);
         }
+        themeInfo = Theme.md3(themeInfo); // safegram: preview in the MD3 colors
 
         currentColors.clear();
         final String[] wallpaperLink = new String[1];

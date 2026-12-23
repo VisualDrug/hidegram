@@ -248,7 +248,7 @@ public class StoriesController {
     }
 
     public boolean hasStories(long dialogId) {
-        if (dialogId == 0) {
+        if (dialogId == 0 || org.telegram.messenger.mod.ModFeatures.storiesHidden()) { // safegram
             return false;
         }
         if (hasUploadingStories(dialogId)) {
@@ -281,6 +281,7 @@ public class StoriesController {
     }
 
     public boolean hasStories() {
+        if (org.telegram.messenger.mod.ModFeatures.storiesHidden()) return false; // safegram
         return (dialogListStories != null && dialogListStories.size() > 0) || hasSelfStories();
     }
 
@@ -374,6 +375,7 @@ public class StoriesController {
     }
 
     private void loadFromServer(boolean hidden) {
+        if (org.telegram.messenger.mod.ModFeatures.storiesHidden()) return; // safegram: stories are not fetched at all
         if ((hidden && loadingFromServerHidden) || (!hidden && loadingFromServer) || loadingFromDatabase) {
             return;
         }
@@ -1794,6 +1796,7 @@ public class StoriesController {
     }
 
     public boolean hasHiddenStories() {
+        if (org.telegram.messenger.mod.ModFeatures.storiesHidden()) return false; // safegram
         return !hiddenListStories.isEmpty();
     }
 
@@ -2045,10 +2048,25 @@ public class StoriesController {
                     if (messageObject.videoEditedInfo.needConvert()) {
                         MediaController.getInstance().scheduleVideoConvert(messageObject, false, false, false);
                     } else {
-                        boolean rename = new File(messageObject.videoEditedInfo.originalPath).renameTo(new File(path));
-                        if (rename) {
-                            FileLoader.getInstance(currentAccount).uploadFile(path, false, false, ConnectionsManager.FileTypeVideo);
-                        }
+                        // safegram: sent as is, so its metadata goes first; other stories are re-encoded
+                        final String originalPath = messageObject.videoEditedInfo.originalPath;
+                        Utilities.globalQueue.postRunnable(() -> {
+                            final String cleanPath = org.telegram.messenger.mod.ExifStripper.stripVideo(originalPath);
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (canceled) {
+                                    return;
+                                }
+                                if (cleanPath == null) {
+                                    SendMessagesHelper.showMetadataError(currentAccount);
+                                    didReceivedNotification(NotificationCenter.filePreparingFailed, currentAccount, messageObject);
+                                    return;
+                                }
+                                boolean rename = new File(cleanPath).renameTo(new File(path));
+                                if (rename) {
+                                    FileLoader.getInstance(currentAccount).uploadFile(path, false, false, ConnectionsManager.FileTypeVideo);
+                                }
+                            });
+                        });
                     }
                 });
             } else {

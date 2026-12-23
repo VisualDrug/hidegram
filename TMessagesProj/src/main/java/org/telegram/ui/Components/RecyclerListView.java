@@ -2761,6 +2761,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (drawSelection && !drawSelectorBehind) {
             drawSelectors2(canvas);
         }
+        drawMd3Dividers(canvas);
         if (overlayContainer != null) {
             overlayContainer.draw(canvas);
         }
@@ -3590,7 +3591,15 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             Utilities.Callback5<Canvas, RectF, Float, Float, Float> drawSectionBackground,
             boolean topPadding
     ) {
+        if (md3Segments() && padding == dp(12) && roundRadius == dp(16)) {
+            // safegram: MD3 Expressive grouped list — 16dp side margins, 24dp outer corners
+            padding = dp(MD3_SIDE);
+            roundRadius = dp(MD3_OUTER);
+        }
         ThemeBind.listSelectorColor(this, Theme.key_settings_listSelector, resourcesProvider);
+        // safegram: MD3 section headers stay outside the card, above it
+        final Utilities.CallbackReturn<View, Boolean> baseIsSectionView = isSectionView;
+        isSectionView = view -> !(view instanceof org.telegram.ui.Cells.HeaderCell && md3Segments()) && baseIsSectionView.run(view);
         this.isSectionView = isSectionView;
         this.isViewTypeSection = isViewTypeSection;
         this.sectionPadding = padding;
@@ -3617,7 +3626,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
-        return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        return org.telegram.messenger.mod.ModTheme.sectionColor(resourcesProvider); // safegram: MD3 surfaceContainer cards
     }
 
     int getSectionsBackgroundColorForDecoration() {
@@ -3668,6 +3677,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                         if (last) outRect.bottom = padding;
                     }
                 }
+            } else if (this.parent.isMd3SectionText(view)) {
+                outRect.left = outRect.right = padding;
             }
         }
 
@@ -3862,7 +3873,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
+        sectionBackgroundPaint.setColor(multAlpha(org.telegram.messenger.mod.ModTheme.sectionColor(resourcesProvider), alpha));
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
@@ -3970,7 +3981,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (prev && next && !forceRound) {
             prev = top(child) >= rect.top;
             next = bottom(child) <= rect.bottom;
-            if (prev && next && !ownSectionsBackground) return Theme.createRoundRectDrawable(0, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+            if (prev && next && !ownSectionsBackground) return Theme.createRoundRectDrawable(0, org.telegram.messenger.mod.ModTheme.sectionColor(resourcesProvider));
         }
         if (ownSectionsBackground) {
             // the card as the list draws it (e.g. a picture under it, not one colour), with its corners
@@ -4021,7 +4032,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 canvas.save();
                 canvas.translate(-child.getX(), -child.getY());
                 canvas.clipPath(clipPath);
-                paint.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), paint.getAlpha()));
+                paint.setColor(ColorUtils.setAlphaComponent(org.telegram.messenger.mod.ModTheme.sectionColor(resourcesProvider), paint.getAlpha()));
                 canvas.drawRect(rect, paint);
                 canvas.restore();
             }
@@ -4035,6 +4046,61 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             @Override
             public int getOpacity() { return PixelFormat.TRANSPARENT; }
         };
+    }
+
+    // ---- safegram: settings cards as in the system settings: joined rows with inset hairlines ----
+    private static final int MD3_SIDE = org.telegram.messenger.mod.Md3Shape.SCREEN_MARGIN, MD3_OUTER = org.telegram.messenger.mod.Md3Shape.GROUP_OUTER;
+    private final Paint md3DividerPaint = new Paint();
+
+    private boolean md3Segments() {
+        return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+    }
+
+    /** True for a row of a list that shows its groups as MD3 cards. */
+    public static boolean isInMd3Sections(View view) {
+        return view.getParent() instanceof RecyclerListView
+                && ((RecyclerListView) view.getParent()).hasSections() && ((RecyclerListView) view.getParent()).md3Segments();
+    }
+
+    /** Headers and notes sit outside the cards, their text lines up with the text inside. */
+    boolean isMd3SectionText(View view) {
+        return sectionPadding == dp(MD3_SIDE) && md3Segments() && (view instanceof org.telegram.ui.Cells.HeaderCell || view instanceof TextInfoPrivacyCell);
+    }
+
+    /**
+     * One hairline between neighbouring rows of a card, inset by 16dp on both sides. Drawn over the rows: it first covers
+     * the dividers of the cells, which all have their own insets.
+     */
+    private void drawMd3Dividers(Canvas canvas) {
+        if (!hasSections() || ownSectionsBackground || !md3Segments()) {
+            return;
+        }
+        final int cardColor = getSectionColorForDecoration();
+        final int dividerColor = Theme.getColor(Theme.key_divider, resourcesProvider);
+        for (int i = 0; i < getChildCount(); i++) {
+            final View upper = getChildAt(i);
+            if (upper == emptyView || upper.getVisibility() != VISIBLE || upper.getAlpha() <= 0 || !isVisualSectionItem(upper)) {
+                continue;
+            }
+            final int position = getChildAdapterPosition(upper);
+            if (position == NO_POSITION || isInsideForcedSection(position)) {
+                continue;
+            }
+            final View lower = findViewByPosition(position + 1);
+            if (lower == null || lower.getVisibility() != VISIBLE || lower.getAlpha() <= 0 || !isVisualSectionItem(lower)) {
+                continue;
+            }
+            final float y = bottom(upper);
+            if (Math.abs(top(lower) - y) > 1.5f) {
+                continue; // not touching (moving apart in an animation)
+            }
+            final float alpha = Math.min(upper.getAlpha(), lower.getAlpha());
+            final float left = Math.min(upper.getLeft(), lower.getLeft()), right = Math.max(upper.getRight(), lower.getRight());
+            md3DividerPaint.setColor(multAlpha(cardColor, alpha));
+            canvas.drawRect(left, y - 2, right, y, md3DividerPaint); // an antialiased cell divider covers two pixel rows
+            md3DividerPaint.setColor(multAlpha(dividerColor, alpha));
+            canvas.drawRect(left + dp(MD3_SIDE), y - 1, right - dp(MD3_SIDE), y, md3DividerPaint);
+        }
     }
 
     private boolean isVisualSectionItem(View view) {

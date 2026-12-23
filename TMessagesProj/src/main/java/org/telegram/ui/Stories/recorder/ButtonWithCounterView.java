@@ -110,6 +110,9 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
 
         this.filled = filled;
         this.resourcesProvider = resourcesProvider;
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            radiusDp = 24; // safegram: MD3 buttons are full pills
+        }
 
         ScaleStateListAnimator.apply(this, .02f, 1.2f);
 
@@ -117,7 +120,7 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
         addView(rippleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         if (filled) {
-            ThemeBind.fillBackground(this, Theme.createRoundRectDrawable(dp(8), backgroundColor = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+            ThemeBind.fillBackground(this, Theme.createRoundRectDrawable(dp(radiusDp), backgroundColor = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
         }
 
         paint = new Paint(Paint.ANTI_ALIAS_FLAG);

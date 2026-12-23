@@ -93,7 +93,7 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
     private float transitionProgress = 1f;
     private int transitionThumbX;
     private int separatorsCount;
-    private int lineWidthDp = 3;
+    private int lineWidthDp = org.telegram.messenger.mod.ModTheme.isMd3() ? 4 : 3; // safegram: MD3 4dp track
 
     private boolean twoSided;
     private final Theme.ResourcesProvider resourcesProvider;
@@ -463,6 +463,14 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
             float step = (getMeasuredWidth() - selectorWidth) / ((float) delegate.getStepsCount() - 1f);
             thumbX = (int) (Math.round((thumbX) / step) * step);
         }
+        if (!twoSided && timestamps == null && getMeasuredHeight() >= AndroidUtilities.dp(30) && org.telegram.messenger.mod.ModTheme.isMd3()) {
+            if (md3Wave != null) {
+                drawMd3Wave(canvas, thumbX);
+            } else {
+                drawMd3(canvas, thumbX);
+            }
+            return;
+        }
         int y = (getMeasuredHeight() - thumbSize) / 2;
         innerPaint1.setColor(getThemedColor(Theme.key_player_progressBackground));
 
@@ -551,6 +559,61 @@ public class SeekBarView extends FrameLayout implements Theme.Colorable {
         if (needInvalidate) {
             postInvalidateOnAnimation();
         }
+    }
+
+    private final android.graphics.Path md3Path = new android.graphics.Path();
+    private final Paint md3Paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private org.telegram.messenger.mod.Md3Wave md3Wave;
+
+    /** hidegram: turns the bar into a playback bar, wavy while playing is true. */
+    public void setPlaying(boolean playing) {
+        if (md3Wave == null) {
+            md3Wave = new org.telegram.messenger.mod.Md3Wave();
+        }
+        md3Wave.setPlaying(playing);
+    }
+
+    private void drawMd3Wave(Canvas canvas, int thumbX) {
+        final float x = thumbX + selectorWidth / 2f, cy = getMeasuredHeight() / 2f;
+        final float track = AndroidUtilities.dp(org.telegram.messenger.mod.Md3Wave.TRACK), half = track / 2f;
+        final float gap = AndroidUtilities.dp(org.telegram.messenger.mod.Md3Wave.GAP);
+        final float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2f;
+        if (md3Wave.step(pressed)) {
+            postInvalidateOnAnimation();
+        }
+        md3Paint.setColor(getThemedColor(Theme.key_player_progressBackground));
+        drawMd3Track(canvas, x + gap, right, cy, half, half, half);
+        if (bufferedProgress > 0) {
+            md3Paint.setColor(getThemedColor(Theme.key_player_progressCachedBackground));
+            drawMd3Track(canvas, x + gap, left + bufferedProgress * (right - left), cy, half, half, half);
+        }
+        md3Paint.setColor(outerPaint1.getColor());
+        md3Wave.draw(canvas, left, x - gap, cy, track, 1f, md3Paint);
+        org.telegram.messenger.mod.Md3Wave.drawHandle(canvas, x, cy, pressed, 1f, md3Paint);
+    }
+
+    /** safegram: MD3 Expressive slider — a 16dp track with round ends and a bar handle with a gap around it. */
+    private void drawMd3(Canvas canvas, int thumbX) {
+        final float x = thumbX + selectorWidth / 2f, cy = getMeasuredHeight() / 2f;
+        final float track = AndroidUtilities.dp(8), end = track, near = AndroidUtilities.dp(2);
+        final float gap = AndroidUtilities.dp(8), handle = AndroidUtilities.dp(2);
+        final float left = selectorWidth / 2f - track, right = getMeasuredWidth() - selectorWidth / 2f + track;
+        md3Paint.setColor(org.telegram.messenger.mod.Md3Palette.primary());
+        drawMd3Track(canvas, left, x - gap, cy, track, end, near);
+        canvas.drawRoundRect(x - handle, Math.max(0, cy - AndroidUtilities.dp(22)), x + handle, Math.min(getMeasuredHeight(), cy + AndroidUtilities.dp(22)), handle, handle, md3Paint);
+        md3Paint.setColor(org.telegram.messenger.mod.Md3Palette.secondaryContainer());
+        drawMd3Track(canvas, x + gap, right, cy, track, near, end);
+    }
+
+    private void drawMd3Track(Canvas canvas, float from, float to, float cy, float half, float startRadius, float endRadius) {
+        if (to <= from) {
+            return;
+        }
+        md3Path.rewind();
+        AndroidUtilities.rectTmp.set(from, cy - half, to, cy + half);
+        md3Path.addRoundRect(AndroidUtilities.rectTmp, new float[] { startRadius, startRadius, endRadius, endRadius, endRadius, endRadius, startRadius, startRadius }, android.graphics.Path.Direction.CW);
+        canvas.drawPath(md3Path, md3Paint);
     }
 
     private ArrayList<Pair<Float, CharSequence>> timestamps;

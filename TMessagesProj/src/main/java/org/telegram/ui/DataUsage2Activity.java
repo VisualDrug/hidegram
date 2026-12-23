@@ -131,8 +131,9 @@ public class DataUsage2Activity extends BaseFragment {
 
         tabsContainer.setTranslationY(BaseFragmentSimpleGlass.getPillGlassTop(insetTop) - dp(9.66f));
         tabsContainer.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 6 + 6));
-        tabsContainer.setPadding(dp(4), dp(4), dp(4), dp(4));
-        tabsContainer.setBackground(getBaseSimpleGlass().factory
+        final int tabsSide = dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 8 : 4); // safegram: the chips start at 16dp
+        tabsContainer.setPadding(tabsSide, dp(4), tabsSide, dp(4));
+        if (!org.telegram.messenger.mod.ModTheme.isMd3()) tabsContainer.setBackground(getBaseSimpleGlass().factory
             .create(tabsContainer)
             .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
             .setPadding(dp(9.66f))
@@ -275,6 +276,9 @@ public class DataUsage2Activity extends BaseFragment {
             setLayoutManager(layoutManager = new LinearLayoutManager(context));
             setAdapter(adapter = new Adapter());
             setSections();
+            if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+                setSectionsDrawBackground(true); // safegram: the rows sit on cards, as in Storage Usage
+            }
             setOnItemClickListener((view, position) -> {
                 if (view instanceof Cell && position >= 0 && position < itemInners.size()) {
                     ItemInner item = itemInners.get(position);
@@ -1037,7 +1041,9 @@ public class DataUsage2Activity extends BaseFragment {
         public Cell(Context context) {
             super(context);
 
-            ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite, DataUsage2Activity.this.getResourceProvider());
+            if (!org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: the page color would cover the card
+                ThemeBind.backgroundColor(this, Theme.key_windowBackgroundWhite, DataUsage2Activity.this.getResourceProvider());
+            }
 
             imageView = new ImageView(context);
             imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -1080,7 +1086,7 @@ public class DataUsage2Activity extends BaseFragment {
 
             valueTextView = new TextView(context);
             valueTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-            ThemeBind.textColor(valueTextView, Theme.key_windowBackgroundWhiteBlueText2, DataUsage2Activity.this.getResourceProvider());
+            ThemeBind.textColor(valueTextView, org.telegram.messenger.mod.ModTheme.isMd3() ? Theme.key_windowBackgroundWhiteGrayText2 : Theme.key_windowBackgroundWhiteBlueText2, DataUsage2Activity.this.getResourceProvider()); // safegram: onSurfaceVariant
             valueTextView.setGravity(LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT);
 
             if (LocaleController.isRTL) {
@@ -1111,6 +1117,9 @@ public class DataUsage2Activity extends BaseFragment {
                 drawable.setDrawBorder(border);
                 imageView.setBackground(drawable);
                 imageView.setImageResource(imageResId);
+                if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: white is lost on the light tonal circle
+                    imageView.setColorFilter(new android.graphics.PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), android.graphics.PorterDuff.Mode.SRC_IN));
+                }
             }
 
             textView.setText(title);

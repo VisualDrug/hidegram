@@ -117,6 +117,21 @@ public class RadialProgress2 {
     }
 
     @Keep
+    private boolean md3Square;
+
+    /** safegram: MD3 file icons sit on a rounded square instead of a circle. */
+    public void setMd3Square(boolean value) {
+        md3Square = value && org.telegram.messenger.mod.ModTheme.isMd3();
+    }
+
+    private void drawMd3Shape(Canvas canvas, float cx, float cy, float radius, Paint paint) {
+        if (md3Square) {
+            canvas.drawRoundRect(cx - radius, cy - radius, cx + radius, cy + radius, radius * .55f, radius * .55f, paint);
+        } else {
+            canvas.drawCircle(cx, cy, radius, paint);
+        }
+    }
+
     public void setAsMini() {
         mediaActionDrawable.setMini(true);
     }
@@ -463,13 +478,13 @@ public class RadialProgress2 {
         }
         if (drawCircle && drawBackground) {
             if ((drawMiniIcon || circleCrossfadeColorKey >= 0) && miniDrawCanvas != null) {
-                miniDrawCanvas.drawCircle(centerX, centerY, circleRadius, circlePaint);
+                drawMd3Shape(miniDrawCanvas, centerX, centerY, circleRadius, circlePaint);
             } else {
                 if (currentIcon != MediaActionDrawable.ICON_NONE || wholeAlpha != 0) {
                     if (backgroundStroke != 0) {
-                        canvas.drawCircle(centerX, centerY, (circleRadius - AndroidUtilities.dp(3.5f)), circlePaint);
+                        drawMd3Shape(canvas, centerX, centerY, (circleRadius - AndroidUtilities.dp(3.5f)), circlePaint);
                     } else {
-                        canvas.drawCircle(centerX, centerY, circleRadius, circlePaint);
+                        drawMd3Shape(canvas, centerX, centerY, circleRadius, circlePaint);
                     }
                 }
             }

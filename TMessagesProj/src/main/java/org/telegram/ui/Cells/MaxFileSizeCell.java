@@ -52,7 +52,7 @@ public class MaxFileSizeCell extends FrameLayout {
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         textView.setEllipsize(TextUtils.TruncateAt.END);
         textView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 21, 13, 21, 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(21), 13, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
         sizeTextView = new TextView(context);
         ThemeBind.textColor(sizeTextView, Theme.key_dialogTextBlue2);
@@ -62,7 +62,7 @@ public class MaxFileSizeCell extends FrameLayout {
         sizeTextView.setSingleLine(true);
         sizeTextView.setGravity((LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP);
         sizeTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(sizeTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, 21, 13, 21, 0));
+        addView(sizeTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(21), 13, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
         seekBarView = new SeekBarView(context) {
             @Override
@@ -219,6 +219,6 @@ public class MaxFileSizeCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(20) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
+        canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(20)), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(20)) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
     }
 }

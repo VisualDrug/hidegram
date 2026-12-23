@@ -123,6 +123,9 @@ public class CommunityRequestsCell extends LinearLayout implements Theme.Colorab
 
         iconBackground.setColor(iconColorTop, iconColorBottom);
         iconView.setImageResource(icon);
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: white is lost on the light tonal circle
+            iconView.setColorFilter(new android.graphics.PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), android.graphics.PorterDuff.Mode.SRC_IN));
+        }
         setTitle(title);
         setValue(value);
         setUnreadMode(valueAsUnread);

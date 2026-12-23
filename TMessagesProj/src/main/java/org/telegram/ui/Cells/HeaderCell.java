@@ -45,6 +45,7 @@ public class HeaderCell extends FrameLayout {
     private int height = 40;
     private final Theme.ResourcesProvider resourcesProvider;
     private final boolean animated;
+    private final boolean compactInSections;
 
     public HeaderCell(Context context) {
         this(context, Theme.key_windowBackgroundWhiteBlueHeader, 20, 7, false, null);
@@ -77,9 +78,11 @@ public class HeaderCell extends FrameLayout {
     public HeaderCell(Context context, int textColorKey, int padding, int topMargin, int bottomMargin, boolean text2, boolean animated, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
         this.padding = padding;
         this.bottomMargin = bottomMargin;
         this.animated = animated;
+        this.compactInSections = getClass() == HeaderCell.class && !text2 && topMargin <= 15 && bottomMargin == 0;
 
         if (animated) {
             animatedTextView = new AnimatedTextView(getContext());
@@ -157,8 +160,24 @@ public class HeaderCell extends FrameLayout {
         }
     }
 
+    /** safegram: above a settings card the header is a 32dp line, so two cards with a header between them are 48dp apart. */
+    private void compactInSections() {
+        if (!compactInSections || height < 40 || height > 47 || !org.telegram.ui.Components.RecyclerListView.isInMd3Sections(this)) {
+            return;
+        }
+        final int rowHeight = AndroidUtilities.dp(org.telegram.messenger.mod.Md3Shape.HEADER_ROW);
+        final LayoutParams lp = (LayoutParams) (animated ? animatedTextView : textView).getLayoutParams();
+        lp.topMargin = 0;
+        if (animated) {
+            lp.height = rowHeight;
+        } else if (textView.getMinHeight() != rowHeight) {
+            textView.setMinHeight(rowHeight);
+        }
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        compactInSections();
         super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
     }
 

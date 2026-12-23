@@ -14,3 +14,17 @@ TMessagesProj_AppHockeyApp/afat/
 TMessagesProj_AppStandalone/afat/
 TMessagesProj_AppHuawei/afat/
 TMessagesProj/jni/ffmpeg/build_android
+
+# keys and signing: only upstream's public dummy keystore is tracked
+*.jks
+*.keystore
+!TMessagesProj/config/release.keystore
+*.p12
+*.pfx
+keystore.properties
+.env
+
+# build results
+*.apk
+*.aab
+mapping.txt

@@ -199,12 +199,7 @@ public class TelegramMediaSession {
     }
 
     public boolean isPasscodeLocked() {
-        final int uptime = (int) (SystemClock.elapsedRealtime() / 1000);
-        return SharedConfig.passcodeHash.length() > 0 && (
-                SharedConfig.appLocked
-                        || SharedConfig.autoLockIn != 0 && SharedConfig.lastPauseTime != 0 && (SharedConfig.lastPauseTime + SharedConfig.autoLockIn) <= uptime
-                        || uptime + 5 < SharedConfig.lastPauseTime
-        );
+        return org.telegram.messenger.mod.AccountLock.anyLocked(); // safegram: car and media browsers get nothing while any account is locked
     }
 
     public interface BrowseChildrenCallback {

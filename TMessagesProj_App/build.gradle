@@ -21,6 +21,21 @@ dependencies {
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
 }
 
+// hidegram: the release key lives outside the repo, its path and password in local.properties (git-ignored)
+def hidegramSigning = {
+    def props = new Properties()
+    def propsFile = rootProject.file('local.properties')
+    if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
+    return [file: props['HIDEGRAM_KEY_FILE'], alias: props['HIDEGRAM_KEY_ALIAS'], password: props['HIDEGRAM_KEY_PASSWORD']]
+}()
+tasks.matching { it.name ==~ /pre.*(Release|Standalone)Build/ }.configureEach {
+    doFirst {
+        def missing = hidegramSigning.findAll { !it.value }.keySet()
+        if (missing) throw new GradleException("Release signing: set " + missing.collect { "HIDEGRAM_KEY_" + it.toUpperCase() }.join(", ") + " in local.properties in the project root.")
+        if (!new File(hidegramSigning.file).isFile()) throw new GradleException("Release signing: HIDEGRAM_KEY_FILE in local.properties points to a missing file.")
+    }
+}
+
 android {
     compileSdk 36
     buildToolsVersion '36.0.0'
@@ -52,11 +67,12 @@ android {
             keyPassword RELEASE_KEY_PASSWORD
         }
 
+        // hidegram: own key, never the public release.keystore from the repo
         release {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            storeFile hidegramSigning.file ? file(hidegramSigning.file) : null
+            storePassword hidegramSigning.password
+            keyAlias hidegramSigning.alias
+            keyPassword hidegramSigning.password
         }
     }
 
@@ -68,8 +84,9 @@ android {
 
     buildTypes {
         debug {
-            debuggable true
-            jniDebuggable true
+            // safegram: not debuggable, so `adb run-as` cannot read the app's data (session keys, PIN hashes)
+            debuggable false
+            jniDebuggable false
             signingConfig signingConfigs.debug
             applicationIdSuffix ".beta"
             minifyEnabled false
@@ -126,7 +143,8 @@ android {
         }
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                // tgmod: arm64 only, to keep native build time down
+                abiFilters "arm64-v8a"
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
@@ -177,4 +195,4 @@ telegramApp {
     apkName = "app.apk"
 }
 
-apply plugin: 'com.google.gms.google-services'
+// safegram: google-services plugin removed, so Telegram's Firebase project config is not packed into the APK

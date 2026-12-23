@@ -48,6 +48,7 @@ public class FirebasePhoneNumberVerificationHelper {
 
     private static FirebasePhoneNumberVerification getFpnvInstance() {
         if (instance == null) {
+            org.telegram.messenger.mod.ModPush.initFirebase(); // safegram: no FirebaseInitProvider
             instance = FirebasePhoneNumberVerification.getInstance();
         }
         return instance;

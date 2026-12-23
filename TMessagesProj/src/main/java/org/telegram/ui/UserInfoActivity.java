@@ -302,7 +302,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     private void updateAccounts() {
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
+            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a && !org.telegram.messenger.mod.AccountLock.isHidden(a)) { // safegram: locked accounts stay invisible
                 accountNumbers.add(a);
             }
         }
@@ -419,7 +419,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_AI, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.premium_ai_editor, applyNewSpan(getString(R.string.EditProfileChatAutomation))));
         }
         items.add(UItem.asShadow(-3, getString(R.string.EditProfileChatAutomationInfo)));
-        final boolean hasAddAccount = UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT;
+        // safegram: counted over visible accounts only, so hidden ones never take the row away
+        final boolean hasAddAccount = org.telegram.messenger.mod.AccountLock.visibleAccountCount() < UserConfig.MAX_ACCOUNT_COUNT;
         if (hasAddAccount) {
             addAccountRow = items.size();
             items.add(InfoCell.Factory.of(BUTTON_ADD_ACCOUNT, R.drawable.outline_add_account, getString(R.string.AddAccount), null, 0).accent());
@@ -431,12 +432,13 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             for (int i = 0; i < accountNumbers.size(); ++i) {
                 items.add(SettingsActivity.AccountCell.Factory.of(i, accountNumbers.get(i)));
             }
-            if (!UserConfig.hasPremiumOnAccounts()) {
-                final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getActivatedAccountsCount());
+            // safegram: limits shown from visible accounts only, so hidden ones are not given away by the numbers
+            if (!org.telegram.messenger.mod.AccountLock.hasPremiumOnVisibleAccounts()) {
+                final int moreAccounts = Math.max(0, org.telegram.messenger.mod.AccountLock.visibleMaxAccountCount() - org.telegram.messenger.mod.AccountLock.visibleAccountCount());
                 items.add(UItem.asShadow(
                     TextUtils.concat(
                         moreAccounts > 0 ? LocaleController.formatPluralStringComma("AddAccountInfo1", moreAccounts) + " " : "",
-                        replaceSingleTag(LocaleController.formatPluralStringComma("AddAccountInfo2", UserConfig.getMaxAccountCount()), () -> {
+                        replaceSingleTag(LocaleController.formatPluralStringComma("AddAccountInfo2", org.telegram.messenger.mod.AccountLock.visibleMaxAccountCount()), () -> {
                             presentFragment(new PremiumPreviewFragment("add_account"));
                         })
                     )
@@ -486,7 +488,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             }
             if (freeAccounts > 0 && availableAccount != null) {
                 presentFragment(new LoginActivity(availableAccount));
-            } else if (!UserConfig.hasPremiumOnAccounts()) {
+            } else {
+                // safegram: always the same limit sheet (it counts visible accounts), whether hidden ones fill the slots or not
                 showDialog(new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null));
             }
         } else if (item.instanceOf(SettingsActivity.AccountCell.Factory.class)) {

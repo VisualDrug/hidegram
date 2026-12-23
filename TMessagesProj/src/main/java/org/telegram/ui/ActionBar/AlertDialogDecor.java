@@ -127,7 +127,8 @@ public class AlertDialogDecor extends AlertDialog {
 
         final FrameLayout contentWrapper = new FrameLayout(getContext());
         contentWrapper.addView(contentView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        container.addView(contentWrapper, new FrameLayout.LayoutParams(params.width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        final boolean bottom = org.telegram.messenger.mod.ModTheme.isMd3(); // safegram: dialogs sit at the bottom
+        container.addView(contentWrapper, new FrameLayout.LayoutParams(params.width, FrameLayout.LayoutParams.WRAP_CONTENT, bottom ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.CENTER));
 
         rootView = container;
         getDecorView().addView(rootView);
@@ -140,7 +141,7 @@ public class AlertDialogDecor extends AlertDialog {
             } else {
                 rect.set(insets.getStableInsetLeft(), insets.getStableInsetTop(), insets.getStableInsetRight(), insets.getStableInsetBottom());
             }
-            contentWrapper.setPadding(rect.left, rect.top, rect.right, rect.bottom + AndroidUtilities.navigationBarHeight);
+            contentWrapper.setPadding(rect.left, rect.top, rect.right, bottom ? Math.max(rect.bottom, AndroidUtilities.navigationBarHeight) + AndroidUtilities.dp(4) : rect.bottom + AndroidUtilities.navigationBarHeight);
             contentWrapper.requestLayout();
             return insets;
         });

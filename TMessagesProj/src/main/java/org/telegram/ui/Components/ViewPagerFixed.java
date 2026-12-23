@@ -1652,7 +1652,7 @@ public class ViewPagerFixed extends FrameLayout {
             selectorDrawable = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, null);
             selectorDrawable.setColor(Theme.getColor(tabLineColorKey, resourcesProvider));
             if (tabsSelectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
-                float rad = AndroidUtilities.dpf2(13);
+                float rad = AndroidUtilities.dpf2(org.telegram.messenger.mod.ModTheme.isMd3() ? 8 : 13); // safegram: MD3 chips
                 selectorDrawable.setCornerRadii(new float[]{rad, rad, rad, rad, rad, rad, rad, rad});
             } else {
                 float rad = AndroidUtilities.dpf2(3);
@@ -2015,8 +2015,37 @@ public class ViewPagerFixed extends FrameLayout {
 
         private final Paint selectorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        private Paint md3ChipPaint;
+
+        /** safegram: a tonal pill per tab, the selected one turns primaryContainer, like the folder chips. */
+        private void drawMd3Chips(Canvas canvas) {
+            if (md3ChipPaint == null) {
+                md3ChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            }
+            final boolean switching = animatingIndicator || manualScrollingToPosition != -1;
+            final int from = animatingIndicator ? previousPosition : currentPosition;
+            final int to = animatingIndicator ? currentPosition : manualScrollingToPosition;
+            final float cy = listView.getTop() + listView.getHeight() / 2f, half = dp(16);
+            for (int i = 0; i < listView.getChildCount(); i++) {
+                final View tab = listView.getChildAt(i);
+                final int position = listView.getChildAdapterPosition(tab);
+                float selected = position == currentPosition ? 1f : 0f;
+                if (switching && (position == from || position == to)) {
+                    selected = position == to ? animatingIndicatorProgress : 1f - animatingIndicatorProgress;
+                }
+                md3ChipPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh(),
+                        org.telegram.messenger.mod.Md3Palette.primaryContainer(), selected));
+                md3ChipPaint.setAlpha((int) (255 * listView.getAlpha()));
+                final float x = listView.getX() + tab.getX();
+                canvas.drawRoundRect(x + dp(3), cy - half, x + tab.getWidth() - dp(3), cy + half, half, half, md3ChipPaint);
+            }
+        }
+
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            if (child == listView && selectorType == SELECTOR_TYPE_BUBBLE_STYLE && org.telegram.messenger.mod.ModTheme.isMd3()) {
+                drawMd3Chips(canvas);
+            }
             boolean result = super.drawChild(canvas, child, drawingTime);
             if (child == listView) {
                 final int height = getMeasuredHeight();
@@ -2078,7 +2107,8 @@ public class ViewPagerFixed extends FrameLayout {
                         selectorPaint.setColor(Theme.multAlpha(textPaint.getColor(), .15f));
                         final float cy = height / 2f, h = dp(26);
                         AndroidUtilities.rectTmp.set(indicatorX - dp(12), cy - h / 2f, indicatorX + indicatorWidth + dp(12), cy + h / 2f);
-                        canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.rectTmp.height() / 2f, AndroidUtilities.rectTmp.height() / 2f, selectorPaint);
+                        final float selectorRadius = org.telegram.messenger.mod.ModTheme.isMd3() ? AndroidUtilities.dpf2(8) : AndroidUtilities.rectTmp.height() / 2f;
+                        canvas.drawRoundRect(AndroidUtilities.rectTmp, selectorRadius, selectorRadius, selectorPaint);
                     } else {
                         lastDrawnIndicatorX = indicatorX;
                         lastDrawnIndicatorW = indicatorWidth;
@@ -2086,7 +2116,9 @@ public class ViewPagerFixed extends FrameLayout {
                             indicatorX = (int) AndroidUtilities.lerp(lastDrawnIndicatorX, indicatorX, indicatorProgress2);
                             indicatorWidth = (int) AndroidUtilities.lerp(lastDrawnIndicatorW, indicatorWidth, indicatorProgress2);
                         }
-                        if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
+                        if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE && org.telegram.messenger.mod.ModTheme.isMd3()) {
+                            // safegram: the chips are drawn under the titles, see drawMd3Chips
+                        } else if (selectorType == SELECTOR_TYPE_BUBBLE_STYLE) {
                             final float TAB_INTERNAL_PADDING = 12.5f;
                             final float add = additionalTabWidth / 2f;
                             final int y = height / 2 - dp(14);

@@ -51,6 +51,7 @@ public class RadioCell extends FrameLayout {
 
     public RadioCell(Context context, boolean dialog, int padding, Theme.ResourcesProvider resourcesProvider) {
         super(context);
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
         this.resourcesProvider = resourcesProvider;
 
         textView = new TextView(context);
@@ -74,7 +75,8 @@ public class RadioCell extends FrameLayout {
         } else {
             ThemeBind.radioColors(radioButton, Theme.key_radioBackground, Theme.key_radioBackgroundChecked, resourcesProvider);
         }
-        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP, (LocaleController.isRTL ? padding + 1 : 0), 14, (LocaleController.isRTL ? 0 : padding + 1), 0));
+        final int radioMargin = org.telegram.messenger.mod.ModTheme.isMd3() ? padding - 1 : padding + 1; // safegram: the 20dp ring in its 22dp view ends at the padding
+        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, (LocaleController.isRTL ? radioMargin : 0), 0, (LocaleController.isRTL ? 0 : radioMargin), 0));
     }
 
     public void setRadioIcon(Drawable icon) {
@@ -83,7 +85,7 @@ public class RadioCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.rowDp(50)) + (needDivider ? 1 : 0));
 
         int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
         radioButton.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(22), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(22), MeasureSpec.EXACTLY));

@@ -558,6 +558,9 @@ public class MessageDrawable extends Drawable {
         return NinePatchBuilder.createNinePatchChunk(x1, x2, y1, y2, 0, 0, 0, 0, centralColorHint);
     }
 
+    /** safegram: set by the cell before drawing, the drawable is shared between cells. */
+    public boolean md3Frameless;
+
     public void drawCached(Canvas canvas, PathDrawParams patchDrawCacheParams, Paint paintToUse) {
         this.pathDrawCacheParams = patchDrawCacheParams;
         if (crossfadeFromDrawable != null) {
@@ -613,7 +616,7 @@ public class MessageDrawable extends Drawable {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
+            rad = dp(org.telegram.messenger.mod.Md3Shape.bubbleRadius());
             nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
         int smallRad = dp(6);
@@ -649,6 +652,10 @@ public class MessageDrawable extends Drawable {
             generatePath(path, bounds, padding, rad, smallRad, nearRad, top, drawFullBottom, drawFullTop, paintToUse != null);
         }
 
+        // safegram: MD3 photos, videos and maps have no frame of the bubble color around them
+        if (md3Frameless && currentType == TYPE_MEDIA && !isSelected && paintToUse == null && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            return;
+        }
         canvas.drawPath(path, p);
         if (gradientShader != null && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
@@ -676,7 +683,7 @@ public class MessageDrawable extends Drawable {
             rad = dp(6);
             nearRad = dp(6);
         } else {
-            rad = dp(SharedConfig.bubbleRadius);
+            rad = dp(org.telegram.messenger.mod.Md3Shape.bubbleRadius());
             nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
         }
         int smallRad = dp(6);
@@ -710,12 +717,18 @@ public class MessageDrawable extends Drawable {
         if (rad > heightHalf) {
             rad = heightHalf;
         }
+        // safegram: MD3 bubbles have no tail, the corner it was on is a small one
+        final boolean md3 = currentType != TYPE_MEDIA && org.telegram.messenger.mod.ModTheme.isMd3();
+        final int tailRad = Math.min(nearRad, heightHalf);
+        final boolean md3Media = currentType == TYPE_MEDIA && org.telegram.messenger.mod.ModTheme.isMd3();
         if (isOut) {
             // LEFT-BOTTOM <- RIGHT-BOTTOM
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                 int radToUse = botButtonsBottom ? nearRad : rad;
                 if (currentType == TYPE_MEDIA) {
                     path.moveTo(bounds.right - dp(8) - radToUse, bounds.bottom - padding);
+                } else if (md3) {
+                    path.moveTo(bounds.right - dp(8) - tailRad, bounds.bottom - padding);
                 } else {
                     path.moveTo(bounds.right - dp(2.6f), bounds.bottom - padding);
                 }
@@ -756,7 +769,7 @@ public class MessageDrawable extends Drawable {
             // RIGHT-TOP -> RIGHT-BOTTOM
             if (currentType == TYPE_MEDIA) {
                 if (customPaint || drawFullBottom) {
-                    int radToUse = isBottomNear ? nearRad : rad;
+                    int radToUse = isBottomNear || md3Media ? nearRad : rad;
 
                     path.lineTo(bounds.right - padding, bounds.bottom - padding - radToUse);
                     rect.set(bounds.right - padding - radToUse * 2, bounds.bottom - padding - radToUse * 2, bounds.right - padding, bounds.bottom - padding);
@@ -765,7 +778,11 @@ public class MessageDrawable extends Drawable {
                     path.lineTo(bounds.right - padding, top - topY + currentBackgroundHeight);
                 }
             } else {
-                if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
+                if (md3 && (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom)) {
+                    path.lineTo(bounds.right - dp(8), bounds.bottom - padding - tailRad);
+                    rect.set(bounds.right - dp(8) - tailRad * 2, bounds.bottom - padding - tailRad * 2, bounds.right - dp(8), bounds.bottom - padding);
+                    path.arcTo(rect, 0, 90, false);
+                } else if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                     path.lineTo(bounds.right - dp(8), bounds.bottom - padding - smallRad - dp(3));
                     rect.set(bounds.right - dp(8), bounds.bottom - padding - smallRad * 2 - dp(9), bounds.right - dp(7) + smallRad * 2, bounds.bottom - padding - dp(1));
                     path.arcTo(rect, 180, -83, false);
@@ -775,10 +792,12 @@ public class MessageDrawable extends Drawable {
             }
         } else {
             if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
-                int radToUse = botButtonsBottom ? nearRad : rad;
+                int radToUse = botButtonsBottom || md3Media ? nearRad : rad;
 
                 if (currentType == TYPE_MEDIA) {
                     path.moveTo(bounds.left + dp(8) + radToUse, bounds.bottom - padding);
+                } else if (md3) {
+                    path.moveTo(bounds.left + dp(8) + tailRad, bounds.bottom - padding);
                 } else {
                     path.moveTo(bounds.left + dp(2.6f), bounds.bottom - padding);
                 }
@@ -822,7 +841,11 @@ public class MessageDrawable extends Drawable {
                     path.lineTo(bounds.left + padding, top - topY + currentBackgroundHeight);
                 }
             } else {
-                if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
+                if (md3 && (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom)) {
+                    path.lineTo(bounds.left + dp(8), bounds.bottom - padding - tailRad);
+                    rect.set(bounds.left + dp(8), bounds.bottom - padding - tailRad * 2, bounds.left + dp(8) + tailRad * 2, bounds.bottom - padding);
+                    path.arcTo(rect, 180, -90, false);
+                } else if (drawFullBubble || currentType == TYPE_PREVIEW || customPaint || drawFullBottom) {
                     path.lineTo(bounds.left + dp(8), bounds.bottom - padding - smallRad - dp(3));
                     rect.set(bounds.left + dp(7) - smallRad * 2, bounds.bottom - padding - smallRad * 2 - dp(9), bounds.left + dp(8), bounds.bottom - padding - dp(1));
                     path.arcTo(rect, 0, 83, false);

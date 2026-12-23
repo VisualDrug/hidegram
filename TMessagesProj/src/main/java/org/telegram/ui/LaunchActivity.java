@@ -92,9 +92,6 @@ import androidx.core.view.ViewCompat;
 
 import com.google.android.gms.common.api.Status;
 import com.google.common.primitives.Longs;
-import com.google.firebase.appindexing.Action;
-import com.google.firebase.appindexing.FirebaseUserActions;
-import com.google.firebase.appindexing.builders.AssistActionBuilder;
 
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AccountInstance;
@@ -415,7 +412,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         instance = this;
+        org.telegram.messenger.mod.RecentsGuard.apply(this);
         ApplicationLoader.postInitApplication();
+        org.telegram.messenger.mod.ModTheme.applyOnce();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -450,7 +449,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
         getWindow().setFormat(PixelFormat.OPAQUE);
 
-        flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
+        flagSecureReason = new FlagSecureReason(getWindow(), () -> !AndroidUtilities.allowScreenCapture());
         flagSecureReason.attach();
 
         super.onCreate(savedInstanceState);
@@ -459,7 +458,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         Theme.createCommonChatResources();
         Theme.createDialogsResources(this);
-        if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.appLocked) {
+        if (org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount) && SharedConfig.appLocked) {
             SharedConfig.lastPauseTime = (int) (SystemClock.elapsedRealtime() / 1000);
         }
         AndroidUtilities.fillStatusBarHeight(this, false);
@@ -1230,6 +1229,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         switchingAccount = true;
 
+        final int previousAccount = UserConfig.selectedAccount;
         ConnectionsManager.getInstance(currentAccount).setAppPaused(true, false);
         UserConfig.selectedAccount = account;
         UserConfig.getInstance(0).saveConfig(false);
@@ -1268,11 +1268,35 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         updateCurrentConnectionState(currentAccount);
 
         switchingAccount = false;
+        lockAfterSwitch(previousAccount, account);
+    }
+
+    /** hidegram: each account has its own password, so opening a locked one shows its lock screen, and leaving one hides its notifications. */
+    private void lockAfterSwitch(int previousAccount, int account) {
+        if (org.telegram.messenger.mod.AccountLock.asksOnSwitch(account)) {
+            actionBarLayout.getView().setVisibility(View.INVISIBLE); // not a single frame of its chats before the password
+            showPasscodeActivity(false, false, -1, -1, null, null);
+        } else if (SharedConfig.isWaitingForPasscodeEnter && passcodeDialog != null) {
+            passcodeSaveIntent = null; // it was meant for the account that stayed locked
+            passcodeDialog.passcodeView.unlockWithoutPassword();
+        } else {
+            SharedConfig.appLocked = false;
+        }
+        SharedConfig.saveConfig();
+        flagSecureReason.invalidate();
+        if (org.telegram.messenger.mod.AccountLock.hasLock(previousAccount) && UserConfig.getInstance(previousAccount).isClientActivated()) {
+            NotificationsController.getInstance(previousAccount).refreshHiddenState();
+        }
+    }
+
+    /** hidegram: another account was opened from the lock screen: what waited for the locked one is dropped. */
+    public void dropPasscodeIntent() {
+        passcodeSaveIntent = null;
     }
 
     private void switchToAvailableAccountOrLogout() {
-        int account = -1;
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+        int account = org.telegram.messenger.mod.AccountLock.firstVisibleAccount();
+        if (account < 0) for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
                 account = a;
                 break;
@@ -1460,6 +1484,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (drawerLayoutContainer == null || isFinishing()) {
             return;
         }
+        if (org.telegram.messenger.mod.AccountLock.isMarkedHidden(UserConfig.selectedAccount)) {
+            // hidegram: a hidden account never has a lock screen of its own, that would show it exists:
+            // the app goes to a visible account, which locks only if it has a password. When every account is
+            // hidden, the lock screen names none and any of their passwords opens its account
+            final int visible = org.telegram.messenger.mod.AccountLock.firstVisibleAccount();
+            if (visible >= 0) {
+                switchToAccount(visible, true);
+                return;
+            }
+        }
         if (passcodeDialog == null) {
             passcodeDialog = new PasscodeViewDialog(this);
         }
@@ -1573,6 +1607,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         int flags = intent.getFlags();
         String action = intent.getAction();
         final int[] intentAccount = new int[]{intent.getIntExtra("currentAccount", UserConfig.selectedAccount)};
+        if (!UserConfig.isValidAccount(intentAccount[0]) || org.telegram.messenger.mod.AccountLock.isHidden(intentAccount[0])) {
+            intentAccount[0] = UserConfig.selectedAccount; // safegram: an intent never opens a hidden account without its password
+        }
         switchToAccount(intentAccount[0], true);
         final boolean isVoipIntent = action != null && action.equals("voip");
         final boolean isVoipAnswerIntent = action != null && action.equals("voip_answer");
@@ -1582,7 +1619,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (!fromPassword && (AndroidUtilities.needShowPasscode(true) || SharedConfig.isWaitingForPasscodeEnter)) {
             showPasscodeActivity(true, false, -1, -1, null, null);
             UserConfig.getInstance(currentAccount).saveConfig(false);
-            if (!isVoipIntent && !isVoipAnswerIntent) {
+            if (org.telegram.messenger.mod.AccountLock.isMarkedHidden(intentAccount[0]) && intentAccount[0] != UserConfig.selectedAccount) {
+                intentAccount[0] = UserConfig.selectedAccount; // hidegram: the lock has just left the hidden account
+            }
+            // hidegram: no lock screen is up when that led to an account without a password: go on with the intent
+            if (!isVoipIntent && !isVoipAnswerIntent && SharedConfig.isWaitingForPasscodeEnter) {
                 passcodeSaveIntent = intent;
                 passcodeSaveIntentIsNew = isNew;
                 passcodeSaveIntentIsRestore = restore;
@@ -1934,12 +1975,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     final LinkManager linkManager = new LinkManager(this, intentAccount[0], progress, openedTelegram);
                     if (linkManager.handle(data)) {
                         if (intent.hasExtra(EXTRA_ACTION_TOKEN)) {
-                            final boolean success = true;
-                            final Action assistAction = new AssistActionBuilder()
-                                .setActionToken(intent.getStringExtra(EXTRA_ACTION_TOKEN))
-                                .setActionStatus(success ? Action.Builder.STATUS_TYPE_COMPLETED : Action.Builder.STATUS_TYPE_FAILED)
-                                .build();
-                            FirebaseUserActions.getInstance(this).end(assistAction);
+                            // safegram: no Google App Indexing, just drop the token
                             intent.removeExtra(EXTRA_ACTION_TOKEN);
                         }
                         return true;
@@ -2859,12 +2895,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         }
                         if (intent.hasExtra(EXTRA_ACTION_TOKEN)) {
-                            final boolean success = UserConfig.getInstance(currentAccount).isClientActivated() && "tg".equals(scheme) && unsupportedUrl == null;
-                            final Action assistAction = new AssistActionBuilder()
-                                    .setActionToken(intent.getStringExtra(EXTRA_ACTION_TOKEN))
-                                    .setActionStatus(success ? Action.Builder.STATUS_TYPE_COMPLETED : Action.Builder.STATUS_TYPE_FAILED)
-                                    .build();
-                            FirebaseUserActions.getInstance(this).end(assistAction);
+                            // safegram: no Google App Indexing, just drop the token
                             intent.removeExtra(EXTRA_ACTION_TOKEN);
                         }
                         if (code != null || UserConfig.getInstance(currentAccount).isClientActivated()) {
@@ -2916,6 +2947,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             int accountId = Utilities.parseInt(cursor.getString(cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_NAME)));
                                             for (int a = -1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                                                 int i = a == -1 ? intentAccount[0] : a;
+                                                if (org.telegram.messenger.mod.AccountLock.isHidden(i)) {
+                                                    continue; // safegram
+                                                }
                                                 if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId) {
                                                     intentAccount[0] = i;
                                                     switchToAccount(intentAccount[0], true);
@@ -2925,9 +2959,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call")) {
+                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.app.hidegram.android.call")) {
                                                 audioCallUser = true;
-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video")) {
+                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.app.hidegram.android.call.video")) {
                                                 videoCallUser = true;
                                             }
                                         }
@@ -3143,6 +3177,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 if (!actionBarLayout.getFragmentStack().isEmpty()) {
                     BaseFragment fragment = actionBarLayout.getFragmentStack().get(0);
                     fragment.showDialog(new SharingLocationsAlert(this, info -> {
+                        if (org.telegram.messenger.mod.AccountLock.isHidden(info.messageObject.currentAccount)) {
+                            return; // safegram
+                        }
                         intentAccount[0] = info.messageObject.currentAccount;
                         switchToAccount(intentAccount[0], true);
 
@@ -4155,7 +4192,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             progress.onCancel(() -> AndroidUtilities.cancelRunOnUIThread(runnable));
             AndroidUtilities.runOnUIThread(runnable, 7500);
             return;
-        } else if (state == 0 && UserConfig.getActivatedAccountsCount() >= 2 && auth != null) {
+        } else if (state == 0 && org.telegram.messenger.mod.AccountLock.openAccountCount() >= 2 && auth != null) { // safegram: choose among accounts open without a password
             AlertsCreator.createAccountSelectDialog(this, account -> {
                 if (account != intentAccount) {
                     switchToAccount(account, true);
@@ -6802,7 +6839,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.lastPauseTime != 0) {
+        if (org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount) && SharedConfig.lastPauseTime != 0) {
             SharedConfig.lastPauseTime = 0;
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("reset lastPauseTime onActivityResult");
@@ -6923,6 +6960,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
         ApplicationLoader.mainInterfacePaused = true;
         int account = currentAccount;
+        if (org.telegram.messenger.mod.AccountLock.isHidden(account)) {
+            // safegram: a password-protected account goes quiet now: its full notifications turn neutral (or go away)
+            NotificationsController.getInstance(account).refreshHiddenState();
+        }
         Utilities.stageQueue.postRunnable(() -> {
             ApplicationLoader.mainInterfacePausedStageQueue = true;
             ApplicationLoader.mainInterfacePausedStageQueueTime = 0;
@@ -7739,9 +7780,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else if (args[2] == null) {
                 DialogsActivity.switchingTheme = false;
             }
-            Theme.ThemeInfo theme = (Theme.ThemeInfo) args[0];
+            Theme.ThemeInfo requested = (Theme.ThemeInfo) args[0];
+            Theme.ThemeInfo theme = Theme.md3(requested); // safegram: day/night switches always land on MD3 light/dark
             boolean nightTheme = (Boolean) args[1];
-            int accentId = (Integer) args[3];
+            int accentId = theme == requested ? (Integer) args[3] : -1;
             Runnable calcInBackgroundEnd = args.length > 7 ? (Runnable) args[7] : null;
             if (actionBarLayout == null) {
                 return;
@@ -8418,7 +8460,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             AndroidUtilities.cancelRunOnUIThread(lockRunnable);
             lockRunnable = null;
         }
-        if (SharedConfig.passcodeHash.length() != 0) {
+        if (org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount)) {
             SharedConfig.lastPauseTime = (int) (SystemClock.elapsedRealtime() / 1000);
             lockRunnable = new Runnable() {
                 @Override
@@ -8443,6 +8485,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     }
                 }
             };
+            if (org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.LOCK_INSTANTLY)) {
+                SharedConfig.appLocked = true; // tgmod: lock as soon as the app is left
+            }
             if (SharedConfig.appLocked) {
                 AndroidUtilities.runOnUIThread(lockRunnable, 1000);
                 if (BuildVars.LOGS_ENABLED) {
@@ -8478,6 +8523,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         if (AndroidUtilities.needShowPasscode(true)) {
             showPasscodeActivity(true, false, -1, -1, null, null);
+        } else if (SharedConfig.appLocked && !org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount)) {
+            SharedConfig.appLocked = false; // set at boot because some other account is locked
+            SharedConfig.saveConfig();
         }
         if (SharedConfig.lastPauseTime != 0) {
             SharedConfig.lastPauseTime = 0;

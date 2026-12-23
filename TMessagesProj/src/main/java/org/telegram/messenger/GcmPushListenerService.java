@@ -18,6 +18,12 @@ import java.util.Map;
 public class GcmPushListenerService extends FirebaseMessagingService {
 
     @Override
+    public void onCreate() {
+        org.telegram.messenger.mod.ModPush.initFirebase(); // safegram: no FirebaseInitProvider, start it here when needed
+        super.onCreate();
+    }
+
+    @Override
     public void onMessageReceived(RemoteMessage message) {
         String from = message.getFrom();
         Map<String, String> data = message.getData();

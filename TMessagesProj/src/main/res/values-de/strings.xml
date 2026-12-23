@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">Deutsch</string>
     <string name="English">Englisch</string>
     <string name="LanguageNameInEnglish">German</string>
@@ -1375,4 +1375,15 @@
     <string name="RemindTodayAt">\'Heute um\' HH:mm \'erinnern\'</string>
     <string name="RemindDayAt">\'Am\' d MMM \'um\' HH:mm \'erinnern\'</string>
     <string name="RemindDayYearAt">\'Am\' d\'.\' MMM yyyy \'um\' HH:mm \'erinnern\'</string>
+    <string name="StartMessaging">Jetzt chatten</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">Ein inoffizieller Telegram-Client,\nbei dem Privatsphäre zuerst kommt.</string>
+    <string name="HidegramIntro2Title">Ein Passwort pro Konto</string>
+    <string name="HidegramIntro2Text">Ein Konto mit Passwort öffnet sich nur damit. Du kannst es auch ganz aus der Liste ausblenden.</string>
+    <string name="HidegramIntro3Title">Panik-Passwort</string>
+    <string name="HidegramIntro3Text">Sieht aus wie normales Entsperren, meldet aber alle Konten mit Passwort ab und löscht den Medien-Cache.</string>
+    <string name="HidegramIntro4Title">Geistermodus</string>
+    <string name="HidegramIntro4Text">Lies ohne Lesebestätigung und zeige nicht, wann du online bist oder schreibst.</string>
+    <string name="HidegramIntro5Title">Keine Werbung</string>
+    <string name="HidegramIntro5Text">Gesponserte Nachrichten sind ausgeblendet. Aus Fotos, die du als Datei sendest, werden Ort und Kameradaten entfernt.</string>
 </resources>

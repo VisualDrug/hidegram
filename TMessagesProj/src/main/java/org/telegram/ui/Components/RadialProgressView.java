@@ -71,7 +71,7 @@ public class RadialProgressView extends View implements Theme.Colorable {
         progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         progressPaint.setStyle(Paint.Style.STROKE);
         progressPaint.setStrokeCap(Paint.Cap.ROUND);
-        progressPaint.setStrokeWidth(AndroidUtilities.dp(3));
+        progressPaint.setStrokeWidth(AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 4 : 3)); // safegram
         progressPaint.setColor(progressColor);
         themedProgressColor = progressColor;
     }

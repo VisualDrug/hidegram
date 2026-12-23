@@ -516,6 +516,9 @@ public abstract class BaseFragment {
         if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
             simpleActionBar.setOccupyStatusBar(false);
         }
+        if (org.telegram.messenger.mod.ModTheme.isMd3(getResourceProvider())) {
+            simpleActionBar.setLargeTitle(1); // safegram: 22sp, next to the back arrow
+        }
         return simpleActionBar;
     }
 
@@ -1735,13 +1738,38 @@ public abstract class BaseFragment {
             BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, getSimpleGlassTopInset(), mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight(), 0);
         }
         if (navigationBarFadeView != null) {
-            final int visibility = mSystemInsets.bottom >= dp(40) ? View.VISIBLE : View.GONE;
+            // safegram: MD3 fades rows out over the gesture bar too, not only over the buttons
+            final int visibility = mSystemInsets.bottom >= (org.telegram.messenger.mod.ModTheme.isMd3(getResourceProvider()) ? 1 : dp(40)) ? View.VISIBLE : View.GONE;
             navigationBarFadeView.getLayoutParams().height = mSystemInsets.bottom;
             navigationBarFadeView.setVisibility(visibility);
         }
 
+        // safegram: every subpage with the simple header lets its last rows scroll clear of the gesture bar
+        if (listViewForSimpleGlass == null && simpleActionBar != null && org.telegram.messenger.mod.ModTheme.isMd3(getResourceProvider())) {
+            final View list = findList(fragmentView);
+            if (list != null) {
+                list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(), insets.bottom);
+                ((android.view.ViewGroup) list).setClipToPadding(false);
+            }
+        }
         onInsets(insets.left, insets.top, insets.right, bottomInset = insets.bottom);
         return WindowInsetsCompat.CONSUMED;
+    }
+
+    private static View findList(View view) {
+        if (view instanceof org.telegram.ui.Components.RecyclerListView) {
+            return view.getLayoutParams() != null && view.getLayoutParams().height == android.view.ViewGroup.LayoutParams.MATCH_PARENT ? view : null;
+        }
+        if (view instanceof android.view.ViewGroup) {
+            final android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                final View list = findList(group.getChildAt(i));
+                if (list != null) {
+                    return list;
+                }
+            }
+        }
+        return null;
     }
 
     private int bottomInset;

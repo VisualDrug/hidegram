@@ -1797,6 +1797,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 } else {
                     subtitle[1].setText(formatString(R.string.StorageUsageTelegram, formatPercent(percent)));
                 }
+                subtitle[1].setText(subtitle[1].getText().toString().replace("Telegram", LocaleController.getString(R.string.AppName))); // safegram
                 switchSubtitle(1);
             } else {
                 switchSubtitle(2);
@@ -2038,7 +2039,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
         public ClearCacheButtonInternal(Context context) {
             super(context);
-            ((MarginLayoutParams) button.getLayoutParams()).topMargin = AndroidUtilities.dp(5);
+            ((MarginLayoutParams) button.getLayoutParams()).topMargin = AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 14 : 5);
             button.setOnClickListener(e -> {
                 AlertDialog dialog =  new AlertDialog.Builder(getContext())
                         .setTitle(LocaleController.getString(R.string.ClearCache) + (TextUtils.isEmpty(valueTextView.getText()) ? "" : " (" + valueTextView.getText() + ")"))
@@ -2241,7 +2242,8 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
             button.setContentDescription(TextUtils.concat(textView.getText(), "\t", valueTextView.getText()));
 
-            addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL, 16, 16, 16, 16));
+            final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3(); // safegram: the card above ends lower than the cell starts: 16dp as seen
+            addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL, 16, md3 ? 26 : 16, 16, md3 ? 14 : 16));
         }
 
         @Override
@@ -2604,7 +2606,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     } else {
                         selected = CacheControlActivity.this.selected[item.index];
                     }
-                    cell.setText(getCheckBoxTitle(item.headerName, percents[item.index < 0 ? 9 : item.index], item.index < 0), AndroidUtilities.formatFileSize(item.size), selected, item.index < 0 ? !collapsed : !item.last);
+                    cell.setText(getCheckBoxTitle(item.headerName, percents[item.index < 0 ? 10 : item.index], item.index < 0), AndroidUtilities.formatFileSize(item.size), selected, item.index < 0 ? !collapsed : !item.last);
                     cell.setCheckBoxColor(item.colorKey, Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_checkboxCheck);
                     cell.setCollapsed(item.index < 0 ? collapsed : null);
                     if (item.index == -1) {

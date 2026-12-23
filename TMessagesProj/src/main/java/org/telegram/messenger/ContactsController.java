@@ -53,6 +53,9 @@ import java.util.regex.Pattern;
 
 public class ContactsController extends BaseController {
 
+    /** hidegram: own system account type, so it does not clash with the official Telegram. Same in res/xml/auth.xml and sync_contacts.xml. */
+    public static final String ACCOUNT_TYPE = "app.hidegram";
+
     private Account systemAccount;
     private boolean loadingContacts;
     private final Object loadContactsSync = new Object();
@@ -391,13 +394,15 @@ public class ContactsController extends BaseController {
         Utilities.globalQueue.postRunnable(() -> {
             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
             try {
-                Account[] accounts = am.getAccountsByType("org.telegram.messenger");
+                Account[] accounts = am.getAccountsByType(ACCOUNT_TYPE);
                 for (int a = 0; a < accounts.length; a++) {
                     Account acc = accounts[a];
                     boolean found = false;
                     for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
                         TLRPC.User user = UserConfig.getInstance(b).getCurrentUser();
-                        if (user != null) {
+                        // safegram: a hidden account gets no system account, so Android
+                        // settings and the phone book do not show it (removing it also removes its contacts)
+                        if (user != null && !org.telegram.messenger.mod.AccountLock.isMarkedHidden(b)) {
                             if (acc.name.equals("" + user.id)) {
                                 if (b == currentAccount) {
                                     systemAccount = acc;
@@ -421,9 +426,9 @@ public class ContactsController extends BaseController {
             }
             if (getUserConfig().isClientActivated()) {
                 readContacts();
-                if (systemAccount == null) {
+                if (systemAccount == null && !org.telegram.messenger.mod.AccountLock.isMarkedHidden(currentAccount)) {
                     try {
-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
+                        systemAccount = new Account("" + getUserConfig().getClientUserId(), ACCOUNT_TYPE);
                         am.addAccountExplicitly(systemAccount, "", null);
                     } catch (Exception ignore) {
 
@@ -437,7 +442,7 @@ public class ContactsController extends BaseController {
         try {
             systemAccount = null;
             AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
-            Account[] accounts = am.getAccountsByType("org.telegram.messenger");
+            Account[] accounts = am.getAccountsByType(ACCOUNT_TYPE);
             for (int a = 0; a < accounts.length; a++) {
                 Account acc = accounts[a];
                 boolean found = false;
@@ -513,7 +518,7 @@ public class ContactsController extends BaseController {
                 AndroidUtilities.runOnUIThread(() -> {
                     AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
                     try {
-                        Account[] accounts = am.getAccountsByType("org.telegram.messenger");
+                        Account[] accounts = am.getAccountsByType(ACCOUNT_TYPE);
                         systemAccount = null;
                         for (int a = 0; a < accounts.length; a++) {
                             Account acc = accounts[a];
@@ -530,8 +535,8 @@ public class ContactsController extends BaseController {
                     } catch (Throwable ignore) {
 
                     }
-                    try {
-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), "org.telegram.messenger");
+                    if (!org.telegram.messenger.mod.AccountLock.isMarkedHidden(currentAccount)) try {
+                        systemAccount = new Account("" + getUserConfig().getClientUserId(), ACCOUNT_TYPE);
                         am.addAccountExplicitly(systemAccount, "", null);
                     } catch (Exception ignore) {
 
@@ -1660,6 +1665,9 @@ public class ContactsController extends BaseController {
                         contactsByPhonesDict.put(user.phone, value);
                         contactsByPhonesShortDict.put(user.phone.substring(Math.max(0, user.phone.length() - 7)), value);
                     }
+                    if (org.telegram.messenger.mod.ChatPrivacy.isHiddenByUser(currentAccount, value.user_id)) {
+                        continue; // safegram: users of hidden chats are not listed
+                    }
 
                     String key = UserObject.getFirstName(user);
                     if (key.length() > 1) {
@@ -1924,6 +1932,12 @@ public class ContactsController extends BaseController {
         phoneBookContacts = sortedPhoneBookContacts;
     }
 
+    /** safegram: a chat was hidden or shown: rebuild the contact sections without users of hidden chats. */
+    public void rebuildSectionsForPrivacy() {
+        buildContactsSectionsArrays(false);
+        getNotificationCenter().postNotificationName(NotificationCenter.contactsDidLoad);
+    }
+
     private void buildContactsSectionsArrays(boolean sort) {
         final Collator collator = getLocaleCollator();
         if (sort) {
@@ -1942,7 +1956,7 @@ public class ContactsController extends BaseController {
         for (int a = 0; a < contacts.size(); a++) {
             TLRPC.TL_contact value = contacts.get(a);
             TLRPC.User user = getMessagesController().getUser(value.user_id);
-            if (user == null) {
+            if (user == null || org.telegram.messenger.mod.ChatPrivacy.isHiddenByUser(currentAccount, value.user_id)) { // safegram
                 continue;
             }
 
@@ -2353,7 +2367,7 @@ public class ContactsController extends BaseController {
 
         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.profile");
+        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.app.hidegram.android.profile");
         builder.withValue(ContactsContract.Data.DATA1, user.id);
         builder.withValue(ContactsContract.Data.DATA2, "Telegram Profile");
         builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutMessage", R.string.ContactShortcutMessage, phoneOrName));
@@ -2362,7 +2376,7 @@ public class ContactsController extends BaseController {
 
         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call");
+        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.app.hidegram.android.call");
         builder.withValue(ContactsContract.Data.DATA1, user.id);
         builder.withValue(ContactsContract.Data.DATA2, "Telegram Voice Call");
         builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutVoiceCall", R.string.ContactShortcutVoiceCall, phoneOrName));
@@ -2371,7 +2385,7 @@ public class ContactsController extends BaseController {
 
         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video");
+        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd.app.hidegram.android.call.video");
         builder.withValue(ContactsContract.Data.DATA1, user.id);
         builder.withValue(ContactsContract.Data.DATA2, "Telegram Video Call");
         builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutVideoCall", R.string.ContactShortcutVideoCall, phoneOrName));

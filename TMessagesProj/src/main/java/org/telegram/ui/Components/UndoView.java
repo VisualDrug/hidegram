@@ -324,7 +324,7 @@ public class UndoView extends FrameLayout implements Theme.Colorable {
         textPaint.setColor(getThemedColor(Theme.key_undo_infoColor));
 
         setWillNotDraw(false);
-        backgroundDrawable = Theme.createRoundRectDrawable(AndroidUtilities.dp(10), getThemedColor(Theme.key_undo_background));
+        backgroundDrawable = Theme.createRoundRectDrawable(AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 4 : 10), getThemedColor(Theme.key_undo_background)); // safegram: MD3 snackbar shape
 
         setOnTouchListener((v, event) -> true);
 

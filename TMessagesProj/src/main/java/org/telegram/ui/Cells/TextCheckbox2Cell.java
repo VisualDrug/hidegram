@@ -68,6 +68,7 @@ public class TextCheckbox2Cell extends FrameLayout {
 
     public TextCheckbox2Cell(Context context, int padding, boolean dialog) {
         super(context);
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, dialog ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText);
@@ -95,7 +96,7 @@ public class TextCheckbox2Cell extends FrameLayout {
         checkbox.setDrawBackgroundAsArc(10);
         checkbox.setDuration(100);
         checkbox.setColor(Theme.key_radioBackgroundChecked, Theme.key_checkboxDisabled, Theme.key_checkboxCheck);
-        addView(checkbox, LayoutHelper.createFrame(20, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, 22, 0, 22, 0));
+        addView(checkbox, LayoutHelper.createFrame(20, 20, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(22), 0, org.telegram.messenger.mod.ModTheme.side(22), 0));
 
         setClipChildren(false);
     }

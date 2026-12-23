@@ -256,6 +256,8 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private TLRPC.TL_channelLocation initialLocation;
     private MessageObject messageObject;
     private boolean userLocationMoved;
+    /** The last camera move was started by the user's finger. */
+    private boolean cameraGesture;
     private boolean firstWas;
     private LocationActivityDelegate delegate;
 
@@ -267,8 +269,6 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
     private final static int share_live_location = 5;
     private final static int get_directions = 6;
     private final static int map_list_menu_map = 2;
-    private final static int map_list_menu_satellite = 3;
-    private final static int map_list_menu_hybrid = 4;
 
     public final static int LOCATION_TYPE_SEND = 0;
     public final static int LOCATION_TYPE_SEND_WITH_LIVE = 1;
@@ -452,9 +452,9 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                     openShareLiveLocation(false, 0);
                 } else if (id == get_directions) {
                     openDirections(null);
-                } else if ((id == map_list_menu_map || id == map_list_menu_satellite || id == map_list_menu_hybrid) && map != null) {
+                } else if (id == map_list_menu_map && map != null) {
                     pokeMapSnapshot();
-                    map.setMapType(id == map_list_menu_satellite ? IMapsProvider.MAP_TYPE_SATELLITE : id == map_list_menu_hybrid ? IMapsProvider.MAP_TYPE_HYBRID : IMapsProvider.MAP_TYPE_NORMAL);
+                    map.setMapType(IMapsProvider.MAP_TYPE_NORMAL);
                 }
             }
         });
@@ -462,8 +462,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
         mapTypeButton = menu.addItem(0, R.drawable.msg_map_type);
         mapTypeButton.addSubItem(map_list_menu_map, R.drawable.msg_map, getString(R.string.Map));
-        mapTypeButton.addSubItem(map_list_menu_satellite, R.drawable.msg_satellite, getString(R.string.Satellite));
-        mapTypeButton.addSubItem(map_list_menu_hybrid, R.drawable.msg_hybrid, getString(R.string.Hybrid));
+        mapTypeButton.setVisibility(View.GONE); // hidegram: OSM has one map type, nothing to choose
         mapTypeButton.setContentDescription(getString(R.string.AccDescrMoreOptions));
         if (chatLocation != null) {
             simpleActionBar.setTitle(getString(R.string.ChatLocation));
@@ -640,6 +639,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                     locationButton.setTag(Theme.key_location_actionActiveIcon);
                     adapter.setCustomLocation(null);
                     userLocationMoved = false;
+                    userLocation = new Location(myLocation);
                     map.animateCamera(ApplicationLoader.getMapsProvider().newCameraUpdateLatLng(new IMapsProvider.LatLng(myLocation.getLatitude(), myLocation.getLongitude())));
                 }
             }
@@ -995,6 +995,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
                     map.animateCamera(ApplicationLoader.getMapsProvider().newCameraUpdateLatLngZoom(new IMapsProvider.LatLng(messageObject.messageOwner.media.geo.lat, messageObject.messageOwner.media.geo._long), map.getMaxZoomLevel() - 4));
                 }
             } else if (position == 1 && locationType != 2) {
+                syncPickedLocation();
                 if (delegate != null && userLocation != null) {
                     TLRPC.TL_messageMediaGeo location = new TLRPC.TL_messageMediaGeo();
                     location.geo = new TLRPC.TL_geoPoint();
@@ -2047,6 +2048,15 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         return liveLocation;
     }
 
+    /** hidegram: the picked location is the point under the pin, also during a fling or after a zoom by a double tap. */
+    private void syncPickedLocation() {
+        if ((userLocationMoved || cameraGesture) && userLocation != null && map != null) {
+            final IMapsProvider.LatLng target = map.getCameraPosition().target;
+            userLocation.setLatitude(target.latitude);
+            userLocation.setLongitude(target.longitude);
+        }
+    }
+
     private void onMapInit() {
         if (map == null) {
             return;
@@ -2094,7 +2104,23 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         map.getUiSettings().setMyLocationButtonEnabled(false);
         map.getUiSettings().setZoomControlsEnabled(false);
         map.getUiSettings().setCompassEnabled(false);
+        if (messageObject == null && chatLocation == null) {
+            map.setOnCameraIdleListener(() -> {
+                if (cameraGesture && !userLocationMoved) {
+                    // moved without ACTION_MOVE (a double tap): GPS updates must not take the pin back
+                    ThemeBind.colorFilter(locationButton, Theme.key_location_actionIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
+                    locationButton.setTag(Theme.key_location_actionIcon);
+                    userLocationMoved = true;
+                }
+                if (userLocationMoved) {
+                    syncPickedLocation();
+                    adapter.setCustomLocation(userLocation);
+                    adapter.fetchLocationAddress();
+                }
+            });
+        }
         map.setOnCameraMoveStartedListener(reason -> {
+            cameraGesture = reason == IMapsProvider.OnCameraMoveStartedListener.REASON_GESTURE;
             if (reason == IMapsProvider.OnCameraMoveStartedListener.REASON_GESTURE) {
                 selectedMarkerId = -1;
                 if (showAllMode) {

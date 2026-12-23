@@ -69,7 +69,7 @@ class ContactsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactor
     }
 
     public int getCount() {
-        if (deleted) {
+        if (deleted || org.telegram.messenger.mod.AccountLock.hasLock(accountInstance.getCurrentAccount())) { // safegram: a locked account shows nothing on the home screen
             return 1;
         }
         int count = (int) Math.ceil(dids.size() / 2.0f);
@@ -77,7 +77,7 @@ class ContactsRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactor
     }
 
     public RemoteViews getViewAt(int position) {
-        if (deleted) {
+        if (deleted || org.telegram.messenger.mod.AccountLock.hasLock(accountInstance.getCurrentAccount())) { // safegram: a locked account shows nothing on the home screen
             RemoteViews rv = new RemoteViews(mContext.getPackageName(), R.layout.widget_deleted);
             rv.setTextViewText(R.id.widget_deleted_text, LocaleController.getString(R.string.WidgetLoggedOff));
             return rv;

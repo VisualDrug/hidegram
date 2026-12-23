@@ -104,7 +104,7 @@ public class ApplicationLoader extends Application {
     }
 
     protected IMapsProvider onCreateMapsProvider() {
-        return new GoogleMapsProvider();
+        return new OsmMapsProvider(); // hidegram: OpenStreetMap instead of Google Maps
     }
 
     public static PushListenerController.IPushListenerServiceProvider getPushProvider() {
@@ -265,6 +265,9 @@ public class ApplicationLoader extends Application {
             }
         }
 
+        org.telegram.messenger.mod.AccountLock.migrateAppPasscode(); // hidegram: the old app passcode becomes each account's own password
+        org.telegram.messenger.mod.AccountLock.lockHiddenOnStart();
+        NotificationsController.neutralizeSystemNames(); // safegram: after loadConfig, so it knows which accounts exist
         ApplicationLoader app = (ApplicationLoader) ApplicationLoader.applicationContext;
         app.initPushServices();
         if (BuildVars.LOGS_ENABLED) {
@@ -376,6 +379,8 @@ public class ApplicationLoader extends Application {
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
+        Utilities.globalQueue.postRunnable(org.telegram.messenger.mod.ModShortcuts::removeIfBlocked); // safegram
+        AndroidUtilities.runOnUIThread(org.telegram.messenger.mod.ModPush::turnOffIfUnavailable, 3000); // safegram: accounts are loaded by then
 
         LauncherIconController.tryFixLauncherIconIfNeeded();
         ProxyRotationController.init();
@@ -395,13 +400,21 @@ public class ApplicationLoader extends Application {
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            enabled = true; // safegram: on by default, Telegram's push does not reach an app with its own api_id
         }
         if (enabled) {
             try {
-                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
+                Intent intent = new Intent(applicationContext, NotificationsService.class);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    applicationContext.startForegroundService(intent);
+                } else {
+                    applicationContext.startService(intent);
+                }
             } catch (Throwable ignore) {
-
+                try {
+                    applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
+                } catch (Throwable ignore2) {
+                }
             }
         } else {
             applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));

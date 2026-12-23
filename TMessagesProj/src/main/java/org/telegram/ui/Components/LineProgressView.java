@@ -45,7 +45,7 @@ public class LineProgressView extends View {
             decelerateInterpolator = new DecelerateInterpolator();
             progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             progressPaint.setStrokeCap(Paint.Cap.ROUND);
-            progressPaint.setStrokeWidth(AndroidUtilities.dp(2));
+            progressPaint.setStrokeWidth(AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 4 : 2)); // safegram
         }
     }
 

@@ -887,9 +887,9 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		final boolean hasCalls = !calls.isEmpty();
 
 		if (hasActiveCalls || hasCalls) {
-			items.add(UItem.asButton(ID_CREATE_CALL, R.drawable.menu_call_create, getString(R.string.GroupCallCreate2)).accent());
-			if (!getUserConfig().showCallsTab && !getMessagesController().newsFeedAllowed()) { // with News there is no Calls tab to show
-				items.add(UItem.asButton(ID_SHOW_IN_MAIN_TABS, R.drawable.menu_add_tab_24, getString(R.string.GroupCallShowInMainTabs)).accent());
+			items.add(UItem.asButton(ID_CREATE_CALL, R.drawable.menu_call_create, getString(R.string.GroupCallCreate2)).accent().md3Circle());
+			if (!getMessagesController().callsTabShown() && org.telegram.messenger.mod.ModFeatures.callsTabAllowed()) {
+				items.add(UItem.asButton(ID_SHOW_IN_MAIN_TABS, R.drawable.menu_add_tab_24, getString(R.string.GroupCallShowInMainTabs)).accent().md3Circle());
 			}
 			items.add(UItem.asShadow(null));
 		}
@@ -1425,6 +1425,12 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		BaseFragmentSimpleGlass.setListViewParams(listView, mSystemInsets.top, mSystemInsets.bottom,
 			ActionBar.getCurrentActionBarHeight() + (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7)), additionNavigationBarHeight);
 
+		if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+			// safegram: the last row scrolls clear of the floating button
+			listView.setPadding(listView.getPaddingLeft(), listView.getPaddingTop(), listView.getPaddingRight(),
+				mSystemInsets.bottom + additionNavigationBarHeight + AndroidUtilities.dp(88));
+		}
+
 		actionBarBackground.getLayoutParams().height = mSystemInsets.top
 			+ ActionBar.getCurrentActionBarHeight() + simpleActionBar.getExtraHeight()
 			+ (int) topPanelLayout.getAnimatedHeightWithPadding(dp(7));
@@ -1854,16 +1860,16 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	private void setCallsTabVisible(boolean visible) {
-		if (visible == getUserConfig().showCallsTab) {
+		if (visible == getMessagesController().callsTabShown()) {
 			return;
 		}
 
-		getUserConfig().setShowCallsTab(visible);
+		org.telegram.messenger.mod.ModConfig.set(org.telegram.messenger.mod.ModConfig.HIDE_CALLS_TAB, !visible); // the same switch as hidegram → Bottom tabs
 		listView.adapter.update(true);
 		if (otherItem != null) {
 			otherItem.setSubItemShown(hide_calls_tab, getMessagesController().callsTabShown());
 		}
-		NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.callTabsVisibleToggled);
+		org.telegram.messenger.mod.ModFeatures.notifyChanged();
 	}
 
 

@@ -843,7 +843,7 @@ public class Bulletin {
         }
 
         protected void setBackground(int color) {
-            setBackground(color, 16);
+            setBackground(color, md3() ? 4 : 16); // safegram: MD3 snackbar, extra-small corners
         }
 
         public void setBackground(int color, int rounding) {
@@ -855,6 +855,11 @@ public class Bulletin {
 
         private int backgroundColor;
         private boolean hasCustomBackground;
+
+        /** safegram: MD3 snackbar (inverseSurface, flat, no glass) on the safegram theme. */
+        private boolean md3() {
+            return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+        }
         public void setCustomBackground(Drawable drawable) {
             background = drawable;
             hasCustomBackground = true;
@@ -866,7 +871,7 @@ public class Bulletin {
 
         /** The usual background: no background of its own (a color, a custom drawable) that a glass would replace. */
         public boolean canHaveGlassBackground() {
-            return !hasCustomBackground && glassBackground == null && backgroundColor == getThemedColor(Theme.key_undo_background);
+            return !md3() && !hasCustomBackground && glassBackground == null && backgroundColor == getThemedColor(Theme.key_undo_background);
         }
 
         /** A glass of the screen in place of the background while attached to this bulletin, then the background is back and onRemoved runs. */

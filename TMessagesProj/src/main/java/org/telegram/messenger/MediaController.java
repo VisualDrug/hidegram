@@ -2804,18 +2804,22 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     req.limit = 20;
                     req.q = playlistGlobalSearchParams.query;
                     req.filter = playlistGlobalSearchParams.filter.filter;
-                    MessageObject lastMessage = playlist.get(playlist.size() - 1);
-                    req.offset_id = lastMessage.getId();
+                    // safegram: page from the last message the server sent, it may have been left out of the playlist
+                    TLRPC.Message lastMessage = playlistGlobalSearchParams.lastServerMessage;
+                    if (lastMessage == null) {
+                        lastMessage = playlist.get(playlist.size() - 1).messageOwner;
+                    }
+                    req.offset_id = lastMessage.id;
                     req.offset_rate = playlistGlobalSearchParams.nextSearchRate;
                     req.flags |= 1;
                     req.folder_id = playlistGlobalSearchParams.folderId;
                     long id;
-                    if (lastMessage.messageOwner.peer_id.channel_id != 0) {
-                        id = -lastMessage.messageOwner.peer_id.channel_id;
-                    } else if (lastMessage.messageOwner.peer_id.chat_id != 0) {
-                        id = -lastMessage.messageOwner.peer_id.chat_id;
+                    if (lastMessage.peer_id.channel_id != 0) {
+                        id = -lastMessage.peer_id.channel_id;
+                    } else if (lastMessage.peer_id.chat_id != 0) {
+                        id = -lastMessage.peer_id.chat_id;
                     } else {
-                        id = lastMessage.messageOwner.peer_id.user_id;
+                        id = lastMessage.peer_id.user_id;
                     }
                     req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(id);
                     if (playlistGlobalSearchParams.minDate > 0) {
@@ -2843,8 +2847,19 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     MessagesController.getInstance(currentAccount).putChats(res.chats, false);
                     int n = res.messages.size();
                     int addedCount = 0;
+                    // safegram: a search over all chats leaves out hidden and locked ones; a search inside a chat is not filtered
+                    boolean allChats = playlistGlobalSearchParams.dialogId == 0;
+                    boolean skippedPrivate = false;
+                    if (allChats && n > 0) {
+                        playlistGlobalSearchParams.lastServerMessage = res.messages.get(n - 1);
+                    }
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = new MessageObject(currentAccount, res.messages.get(i), false, true);
+                        if (allChats && (org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, messageObject.getDialogId())
+                                || org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, messageObject.getDialogId()))) {
+                            skippedPrivate = true;
+                            continue;
+                        }
                         if (messageObject.isVoiceOnce()) continue;
                         if (playlistMap.containsKey(messageObject.getId())) {
                             continue;
@@ -2855,12 +2870,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     }
                     sortPlaylist();
                     loadingPlaylist = false;
-                    playlistGlobalSearchParams.endReached = playlist.size() == playlistGlobalSearchParams.totalCount;
+                    playlistGlobalSearchParams.endReached = playlist.size() == playlistGlobalSearchParams.totalCount
+                            || allChats && n == 0; // with messages left out the count is never reached
                     if (SharedConfig.shuffleMusic) {
                         buildShuffledPlayList();
                     }
                     if (addedCount != 0) {
                         NotificationCenter.getInstance(playingMessageObject.currentAccount).postNotificationName(NotificationCenter.moreMusicDidLoad, addedCount);
+                    } else if (skippedPrivate) {
+                        loadMoreMusic(); // nothing to show from this page: take the next one
                     }
                 }));
             }
@@ -7148,6 +7166,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         public int totalCount;
         public boolean endReached;
         public int nextSearchRate;
+        TLRPC.Message lastServerMessage; // of the last loaded page, before filtering
         public int folderId;
 
         public ReactionsLayoutInBubble.VisibleReaction reaction;

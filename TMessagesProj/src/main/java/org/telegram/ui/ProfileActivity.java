@@ -685,6 +685,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int notificationsSimpleRow;
     private int infoStartRow, infoEndRow;
     private int infoSectionRow;
+    private int md3BioSplitRow, md3BusinessSplitRow; // safegram: MD3 splits the info card
     private int affiliateRow;
     private int infoAffiliateRow;
     private int sendMessageRow;
@@ -1663,7 +1664,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 hasColorById = false;
                 if (AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_actionBarDefault)) > .8f) {
                     emojiColor = Color.WHITE; // getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
-                    btnColor = Color.WHITE; // Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlueText), .75f);
+                    btnColor = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh() : Color.WHITE; // Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlueText), .75f);
                 } else if (AndroidUtilities.computePerceivedBrightness(getThemedColor(Theme.key_actionBarDefault)) < .2f) {
                     emojiColor = Theme.multAlpha(Theme.adaptHSV(getThemedColor(Theme.key_actionBarDefault), +0.02f, +0.25f), .5f);
                     btnColor = Theme.multAlpha(Theme.adaptHSV(getThemedColor(Theme.key_actionBarDefault), +0.02f, +0.25f), .35f);
@@ -2514,6 +2515,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public boolean onFragmentCreate() {
+        if (org.telegram.messenger.mod.ChatPrivacy.needsUnlock(this)) {
+            return false; // safegram: locked chat
+        }
         userId = arguments.getLong("user_id", 0);
         chatId = arguments.getLong("chat_id", 0);
         topicId = arguments.getLong("topic_id", 0);
@@ -5107,6 +5111,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public boolean onItemClick(View view, int position) {
                 if (position == versionRow) {
+                    if (true) return false; // safegram: no debug menu
                     pressCount++;
                     if (pressCount >= 2 || BuildVars.DEBUG_PRIVATE_VERSION) {
                         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
@@ -11574,6 +11579,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         bizLocationRow = -1;
         bizHoursRow = -1;
         infoSectionRow = -1;
+        md3BioSplitRow = -1;
+        md3BusinessSplitRow = -1;
         affiliateRow = -1;
         infoAffiliateRow = -1;
         secretSettingsSectionRow = -1;
@@ -11628,17 +11635,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 hasMedia = sharedMediaPreloader.hasPreviews;
             }
         }
+        final boolean md3Stories = !org.telegram.messenger.mod.ModFeatures.storiesHidden(), md3Gifts = !org.telegram.messenger.mod.ModFeatures.promosHidden(); // safegram: a hidden tab alone must not leave an empty media block
         if (!hasMedia && userInfo != null) {
-            hasMedia = userInfo.stories_pinned_available;
+            hasMedia = md3Stories && userInfo.stories_pinned_available;
         }
         if (!hasMedia && userInfo != null && userInfo.bot_info != null) {
             hasMedia = userInfo.bot_info.has_preview_medias;
         }
-        if (!hasMedia && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
+        if (!hasMedia && md3Gifts && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             hasMedia = true;
         }
         if (!hasMedia && chatInfo != null) {
-            hasMedia = chatInfo.stories_pinned_available;
+            hasMedia = md3Stories && chatInfo.stories_pinned_available;
         }
         if (!hasMedia) {
             if (chatId != 0 && MessagesController.ChannelRecommendations.hasRecommendations(currentAccount, -chatId)) {
@@ -11699,17 +11707,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 devicesRow = rowCount++;
                 languageRow = rowCount++;
                 devicesSectionRow = rowCount++;
-                if (!getMessagesController().premiumFeaturesBlocked()) {
+                final boolean safegramPromos = !org.telegram.messenger.mod.ModFeatures.promosHidden(); // safegram: Premium users too
+                if (!getMessagesController().premiumFeaturesBlocked() && safegramPromos) {
                     premiumRow = rowCount++;
                 }
                 if (getMessagesController().starsPurchaseAvailable()) {
                     starsRow = rowCount++;
                 }
-                StarsController.getInstance(currentAccount, true).getBalance();
-                if (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || ApplicationLoader.isHuaweiStoreBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive()))) {
+                if (safegramPromos) StarsController.getInstance(currentAccount, true).getBalance();
+                if (safegramPromos && (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || ApplicationLoader.isHuaweiStoreBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive())))) {
                     tonRow = rowCount++;
                 }
-                if (!getMessagesController().premiumFeaturesBlocked()) {
+                if (!getMessagesController().premiumFeaturesBlocked() && safegramPromos) {
                     businessRow = rowCount++;
                 }
                 if (!getMessagesController().premiumPurchaseBlocked()) {
@@ -11753,16 +11762,27 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 infoStartRow = rowCount;
+                final boolean md3Cards = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
                 if (!isBot && (hasPhone || !hasInfo)) {
                     phoneRow = rowCount++;
                 }
+                if (md3Cards && user != null && username != null) {
+                    usernameRow = rowCount++;
+                }
                 if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
+                    if (md3Cards && rowCount > infoStartRow) {
+                        md3BioSplitRow = rowCount++;
+                    }
                     userInfoRow = rowCount++;
                 }
-                if (user != null && username != null) {
+                if (!md3Cards && user != null && username != null) {
                     usernameRow = rowCount++;
                 }
                 if (userInfo != null) {
+                    if (md3Cards && rowCount > infoStartRow && (userInfo.birthday != null || userInfo.business_work_hours != null
+                            || userInfo.business_location != null || userInfo.note != null)) {
+                        md3BusinessSplitRow = rowCount++;
+                    }
                     if (userInfo.birthday != null) {
                         birthdayRow = rowCount++;
                     }
@@ -11874,7 +11894,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     reportDividerRow = rowCount++;
                 }
 
-                if (hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile) {
+                // safegram: the own profile has only stories and gifts tabs, so with both hidden there is no media block
+                final boolean ownTabs = md3Stories || md3Gifts && userInfo != null && userInfo.stargifts_count > 0;
+                if (myProfile ? ownTabs : hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0) {
                     sharedMediaRow = rowCount++;
                 } else if (lastSectionRow == -1 && needSendMessage) {
                     sendMessageRow = rowCount++;
@@ -15242,7 +15264,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == lastSectionRow || position == membersSectionRow || position == linkedCommunityDividerRow ||
                     position == secretSettingsSectionRow || position == settingsSectionRow || position == devicesSectionRow ||
                     position == helpSectionCell || position == setAvatarSectionRow || position == passwordSuggestionSectionRow ||
-                    position == phoneSuggestionSectionRow || position == premiumSectionsRow || position == reportDividerRow || position == inviteToBotDividerRow ||
+                    position == phoneSuggestionSectionRow || position == premiumSectionsRow || position == reportDividerRow || position == md3BioSplitRow || position == md3BusinessSplitRow || position == inviteToBotDividerRow ||
                     position == channelDividerRow || position == graceSuggestionSectionRow || position == balanceDividerRow ||
                     position == botPermissionsDivider || position == channelBalanceSectionRow || position == unofficialSecurityRiskDividerRow
             ) {
@@ -15482,7 +15504,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             f.presentFragment(new AutoDeleteMessagesActivity());
                         }
                     }).withLink("tg://settings/privacy/auto-delete"),
-                    new SearchResult(108, getString(R.string.Passcode), getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(PasscodeActivity.determineOpenFragment())).withLink("tg://settings/privacy/passcode"),
+                    new SearchResult(108, "Account passwords", getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(PasscodeActivity.determineOpenFragment())).withLink("tg://settings/privacy/passcode"),
                     SharedConfig.hasEmailLogin ? new SearchResult(125, getString(R.string.EmailLogin), "emailLoginRow", getString(R.string.PrivacySettings), R.drawable.msg2_secret, () -> f.presentFragment(new PrivacySettingsActivity())).withLink("tg://settings/privacy/login-email") : null,
                     new SearchResult(101, getString(R.string.BlockedUsers), getString(R.string.PrivacySettings), R.drawable.msg_secret, () -> f.presentFragment(new PrivacyUsersActivity().loadBlocked())).withLink("tg://settings/privacy/blocked"),
                     new SearchResult(110, getString(R.string.SessionsTitle), R.drawable.msg2_secret, () -> f.presentFragment(new SessionsActivity(0))).withLink("tg://settings/devices"),
@@ -16590,6 +16612,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, reportDividerRow, sparseIntArray);
             put(++pointer, notificationsRow, sparseIntArray);
             put(++pointer, infoSectionRow, sparseIntArray);
+            put(++pointer, md3BioSplitRow, sparseIntArray);
+            put(++pointer, md3BusinessSplitRow, sparseIntArray);
             put(++pointer, affiliateRow, sparseIntArray);
             put(++pointer, infoAffiliateRow, sparseIntArray);
             put(++pointer, unofficialSecurityRiskRow, sparseIntArray);

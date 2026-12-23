@@ -30,7 +30,7 @@ public class TextRightIconCell extends FrameLayout {
         ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
         textView.setTextSize(16);
         textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_VERTICAL, 22, 0, 56, 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(22), 0, 56, 0));
 
         ivIcon = new ImageView(context);
         ThemeBind.colorFilter(ivIcon, Theme.key_windowBackgroundWhiteGrayText5, resourcesProvider, PorterDuff.Mode.SRC_IN);
@@ -55,7 +55,7 @@ public class TextRightIconCell extends FrameLayout {
             if (paint == null) {
                 paint = Theme.dividerPaint;
             }
-            canvas.drawLine(dp(22), getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, paint);
+            canvas.drawLine(dp(org.telegram.messenger.mod.ModTheme.side(22)), getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, paint);
         }
     }
 }

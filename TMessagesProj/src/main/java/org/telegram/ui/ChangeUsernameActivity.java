@@ -534,7 +534,9 @@ public class ChangeUsernameActivity extends BaseFragment {
                 listView.forcedSections = new ArrayList<>();
             }
             if (usernames.size() > 0) {
+                if (!org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: see FiltersSetupActivity
                 listView.forcedSections.add(AndroidUtilities.pack(3, 3 + usernames.size()));
+            }
             }
         }
 

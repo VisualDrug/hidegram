@@ -552,7 +552,12 @@ public class ThemeDescription {
                 }
             }
         } else if ((changeFlags & FLAG_CELLBACKGROUNDCOLOR) != 0) {
-            child.setBackgroundColor(color);
+            if (child != viewToInvalidate && viewToInvalidate instanceof RecyclerListView && ((RecyclerListView) viewToInvalidate).hasSections()
+                    && currentKey == Theme.key_windowBackgroundWhite && org.telegram.messenger.mod.ModTheme.isMd3()) {
+                child.setBackground(null); // safegram: the list draws the card behind the row, the page color would cover it
+            } else {
+                child.setBackgroundColor(color);
+            }
         } else if ((changeFlags & FLAG_TEXTCOLOR) != 0) {
             if (child instanceof TextView) {
                 ((TextView) child).setTextColor(color);

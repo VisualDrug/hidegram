@@ -1126,6 +1126,9 @@ public class FilterCreateActivity extends BaseFragment {
     }
 
     public static void saveFilterToServer(MessagesController.DialogFilter filter, int newFilterFlags, String newFilterName, ArrayList<TLRPC.MessageEntity> newFilterNameEntities, boolean newFilterNoanimate, int newFilterColor, ArrayList<Long> newAlwaysShow, ArrayList<Long> newNeverShow, LongSparseIntArray newPinned, boolean creatingNew, boolean atBegin, boolean hasUserChanged, boolean resetUnreadCounter, boolean progress, BaseFragment fragment, Runnable onFinish) {
+        if (filter != null && (filter.id & 0x7FFF0000) == 0x7FFF0000) {
+            return; // safegram: a virtual messenger-mode folder never goes to the server
+        }
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
         }
@@ -1770,8 +1773,28 @@ public class FilterCreateActivity extends BaseFragment {
         }
 
         public void setRed(boolean red) {
+            if (org.telegram.messenger.mod.ModTheme.isMd3() && !red) {
+                // safegram: a 40dp tonal circle on the same column as the avatars below
+                final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+                circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                circle.setColor(org.telegram.messenger.mod.Md3Palette.primaryContainer());
+                setIconFrame(40, 16);
+                imageView.setBackground(circle);
+                imageView.setColorFilter(new android.graphics.PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), PorterDuff.Mode.SRC_IN));
+                ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlueText4);
+                return;
+            }
+            setIconFrame(24, 24);
+            imageView.setBackground(null);
             ThemeBind.colorFilter(imageView, red ? Theme.key_text_RedBold : Theme.key_windowBackgroundWhiteBlueText2, PorterDuff.Mode.MULTIPLY);
             ThemeBind.textColor(textView, red ? Theme.key_text_RedRegular : Theme.key_windowBackgroundWhiteBlueText4);
+        }
+
+        private void setIconFrame(int size, int side) {
+            final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) imageView.getLayoutParams();
+            lp.width = lp.height = dp(size);
+            lp.leftMargin = lp.rightMargin = dp(side);
+            imageView.requestLayout();
         }
 
         private int lastIconResId;

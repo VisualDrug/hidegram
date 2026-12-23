@@ -52,7 +52,7 @@ public class ChatListCell extends LinearLayout {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            int color = Theme.getColor(Theme.key_switchTrack);
+            int color = org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Palette.outlineVariant() : Theme.getColor(Theme.key_switchTrack);
             int r = Color.red(color);
             int g = Color.green(color);
             int b = Color.blue(color);

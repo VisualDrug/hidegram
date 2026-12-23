@@ -461,6 +461,8 @@ public class UserConfig extends BaseController {
 
     public void clearConfig() {
         getPreferences().edit().clear().apply();
+        org.telegram.messenger.mod.AccountLock.onLogout(currentAccount);
+        org.telegram.messenger.mod.ChatPrivacy.onLogout(currentAccount);
 
         sharingMyLocationUntil = 0;
         lastMyLocationShareTime = 0;

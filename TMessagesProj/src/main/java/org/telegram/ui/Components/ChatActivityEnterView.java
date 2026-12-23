@@ -4662,11 +4662,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                     }
 
-                    final float r = dpf2(19);
-                    paint.setColor(getThemedColor(Theme.key_chat_messagePanelSend));
-                    final float margin = dpf2(3);
-                    final float height = dpf2(38);
-                    final float width = dpf2(38);
+                    final float r = md3RoundMic ? dpf2(22) : dpf2(19);
+                    // safegram: in MD3 one flat tonal circle of the full size, no second ring
+                    paint.setColor(md3RoundMic ? org.telegram.messenger.mod.Md3Palette.primaryContainer() : getThemedColor(Theme.key_chat_messagePanelSend));
+                    final float margin = md3RoundMic ? 0 : dpf2(3);
+                    final float height = md3RoundMic ? dp(DEFAULT_HEIGHT) : dpf2(38);
+                    final float width = height;
                     backgroundRect.set(
                             getMeasuredWidth() - width - margin,
                             getMeasuredHeight() - height - margin,
@@ -8702,6 +8703,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     // [AI-SEND-MENU] shared by the AI button (3+ lines) and the send long-press menu (any length)
     private boolean canOpenAiEditor() {
+        if (org.telegram.messenger.mod.ModFeatures.aiDisabled()) return false; // safegram
         if (parentFragment == null || parentFragment.isSecretChat() || isStories) return false;
         if (dictation != null && dictation.isActive()) return false;
         if (richDraftActive) return richDraftMessage != null;
@@ -8791,7 +8793,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean shownAiButton;
     private void showAiButton(boolean show_) {
-        final boolean show = (show_ || richDraftActive) && parentFragment != null && !parentFragment.isSecretChat() && (dictation == null || !dictation.isActive()); // [DICTATION] the styles island replaces it
+        final boolean show = (show_ || richDraftActive) && !org.telegram.messenger.mod.ModFeatures.aiDisabled() /* safegram */ && parentFragment != null && !parentFragment.isSecretChat() && (dictation == null || !dictation.isActive()); // [DICTATION] the styles island replaces it
 
         if (shownAiButton == show) return;
         if (show) {
@@ -9117,7 +9119,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     // [AI-REWRITE-MENU] where the per-chat Auto-Rewrite exists at all (AIEditorAlert offers "Always use" only there)
     private boolean canAutoRewrite() {
-        return parentFragment != null && !parentFragment.isSecretChat() && !isStories && aiDialogId() != 0;
+        return parentFragment != null && !parentFragment.isSecretChat() && !isStories && aiDialogId() != 0 && !org.telegram.messenger.mod.ModFeatures.aiDisabled(); // safegram
     }
 
     // [AI-REWRITE-MENU] the two-line tooltip over the send button (bold state, regular how-to), its tail on the button
@@ -10839,6 +10841,22 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public static final int DEFAULT_HEIGHT = 44;
 
+    private boolean md3RoundMic;
+
+    /** safegram: the mic / video button is a filled primary circle of its own, next to the input pill. */
+    public void setMd3RoundMic() {
+        if (!org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) || audioVideoButtonContainer == null) {
+            return;
+        }
+        md3RoundMic = true;
+        audioVideoButtonContainer.invalidate();
+        audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), PorterDuff.Mode.SRC_IN));
+    }
+
+    public boolean isMd3RoundMic() {
+        return md3RoundMic;
+    }
+
     private boolean resizeForTopViewLastShow;
     private void resizeForTopView(boolean show) {
         if (resizeForTopViewLastShow == show) {
@@ -10983,6 +11001,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         audioVideoButtonContainer.invalidate();
         audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(audioVideoButtonContainerForbidden ?
             getThemedColor(Theme.key_glass_defaultIcon) : Color.WHITE, PorterDuff.Mode.SRC_IN));
+        if (md3RoundMic) {
+            audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), PorterDuff.Mode.SRC_IN)); // safegram
+        }
         audioVideoSendButton.invalidate();
         updateFieldHint(false);
         boolean currentModeVideo = isInVideoMode;
@@ -15074,6 +15095,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             audioVideoColorApplied = true;
             lastAudioVideoColor = audioVideoColor;
             audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(audioVideoColor, PorterDuff.Mode.SRC_IN));
+            if (md3RoundMic) {
+                audioVideoSendButton.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onPrimaryContainer(), PorterDuff.Mode.SRC_IN)); // safegram
+            }
         }
         final int selectorColor = getThemedColor(Theme.key_listSelector);
         if (!emojiSelectorApplied || selectorColor != lastEmojiSelectorColor) {
@@ -20424,6 +20448,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
             int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
+            if (!isNewDesignSendButton && shouldDrawBackground() && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                // safegram: the icon and the counter in the color that belongs on the fill, white is lost on the tonal one
+                final int fill = getFillColor();
+                if (fill == org.telegram.messenger.mod.Md3Palette.primaryContainer()) {
+                    inverseColor = org.telegram.messenger.mod.Md3Palette.onPrimaryContainer();
+                } else if (fill == org.telegram.messenger.mod.Md3Palette.primary()) {
+                    inverseColor = org.telegram.messenger.mod.Md3Palette.onPrimary();
+                }
+                count.setTextColor(inverseColor);
+            }
             if (color != drawableColor || c != inactiveDrawableColor || inverseColor != drawableInverseColor) {
                 drawableColor = color;
                 inactiveDrawableColor = c;

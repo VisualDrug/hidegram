@@ -45,8 +45,10 @@ public class RadioButtonCell extends FrameLayout {
         } else {
             ThemeBind.radioColors(radioButton, Theme.key_radioBackground, Theme.key_radioBackgroundChecked);
         }
-        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : 20), 10, (LocaleController.isRTL ? 20 : 0), 0));
+        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : org.telegram.messenger.mod.ModTheme.side(20)), 10, (LocaleController.isRTL ? org.telegram.messenger.mod.ModTheme.side(20) : 0), 0));
 
+        final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3();
+        final int textStart = md3 ? 57 : 61, textEnd = md3 ? 16 : 17;
         textView = new TextView(context);
         if (dialog) {
             ThemeBind.textColor(textView, Theme.key_dialogTextBlack);
@@ -58,7 +60,7 @@ public class RadioButtonCell extends FrameLayout {
         textView.setMaxLines(1);
         textView.setSingleLine(true);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 23 : 61), 10, (LocaleController.isRTL ? 61 : 23), 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? org.telegram.messenger.mod.ModTheme.side(23) : textStart), 10, (LocaleController.isRTL ? textStart : org.telegram.messenger.mod.ModTheme.side(23)), 0));
 
         valueTextView = new TextView(context);
         if (dialog) {
@@ -71,8 +73,9 @@ public class RadioButtonCell extends FrameLayout {
         valueTextView.setLines(0);
         valueTextView.setMaxLines(0);
         valueTextView.setSingleLine(false);
+        org.telegram.messenger.mod.ModTheme.descriptionSpacing(valueTextView);
         valueTextView.setPadding(0, 0, 0, AndroidUtilities.dp(12));
-        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 17 : 61), 35, (LocaleController.isRTL ? 61 : 17), 0));
+        addView(valueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? textEnd : textStart), org.telegram.messenger.mod.ModTheme.subtitleTop(), (LocaleController.isRTL ? textStart : textEnd), 0));
     }
 
     @Override

@@ -2666,6 +2666,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     @Override
     public boolean onFragmentCreate() {
+        if (org.telegram.messenger.mod.ChatPrivacy.needsUnlock(this)) {
+            return false; // safegram: locked chat
+        }
         getMessagesController().loadFullChat(chatId, 0, true);
         retainedReadDialog = getMessagesController().retainReadDialog(-chatId);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.storiesUpdated);

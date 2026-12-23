@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">텔레그램</string>
-    <string name="AppNameBeta">텔레그램</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">한국어</string>
     <string name="English">영어</string>
     <string name="LanguageNameInEnglish">한국어</string>
@@ -1136,4 +1136,15 @@
     <string name="RemindDayAt">MMM d HH:mm\'에 알리기\'</string>
     <string name="RemindDayYearAt">yyyy\'년\' M\'월\' d\'일\' HH:mm\'에 알림\'</string>
     <string name="BotsMenuTitle">메뉴</string>
+    <string name="StartMessaging">시작하기</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">개인정보 보호를 우선하는\n비공식 Telegram 클라이언트입니다.</string>
+    <string name="HidegramIntro2Title">계정마다 다른 비밀번호</string>
+    <string name="HidegramIntro2Text">비밀번호가 있는 계정은 그 비밀번호로만 열립니다. 목록에서 완전히 숨길 수도 있습니다.</string>
+    <string name="HidegramIntro3Title">비상 비밀번호</string>
+    <string name="HidegramIntro3Text">일반 잠금 해제처럼 보이지만, 비밀번호가 있는 모든 계정에서 로그아웃하고 미디어 캐시를 지웁니다.</string>
+    <string name="HidegramIntro4Title">유령 모드</string>
+    <string name="HidegramIntro4Text">읽음 표시를 보내지 않고 읽고, 온라인 상태와 입력 중 표시를 숨길 수 있습니다.</string>
+    <string name="HidegramIntro5Title">광고 없음</string>
+    <string name="HidegramIntro5Text">스폰서 메시지를 숨깁니다. 파일로 보내는 사진에서 위치와 카메라 정보를 제거합니다.</string>
 </resources>

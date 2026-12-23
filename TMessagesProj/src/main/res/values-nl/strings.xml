@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram-bèta</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">Nederlands</string>
     <string name="English">Engels</string>
     <string name="LanguageNameInEnglish">Dutch</string>
@@ -1084,4 +1084,15 @@
     <string name="RemindDayAt">\'Herinner op\' d MMM \'om\' HH:mm</string>
     <string name="RemindDayYearAt">\'Herinner op\' d MMM yyyy \'om\' HH:mm</string>
     <string name="BotsMenuTitle">Menu</string>
+    <string name="StartMessaging">Begin met chatten</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">Een onofficiële Telegram-client\ndie privacy vooropstelt.</string>
+    <string name="HidegramIntro2Title">Een wachtwoord per account</string>
+    <string name="HidegramIntro2Text">Een account met wachtwoord opent alleen daarmee. Je kunt het ook helemaal uit de lijst verbergen.</string>
+    <string name="HidegramIntro3Title">Paniekwachtwoord</string>
+    <string name="HidegramIntro3Text">Lijkt op gewoon ontgrendelen, maar logt uit bij elk account met een wachtwoord en wist de mediacache.</string>
+    <string name="HidegramIntro4Title">Spookmodus</string>
+    <string name="HidegramIntro4Text">Lees zonder leesbevestiging en laat niet zien wanneer je online bent of typt.</string>
+    <string name="HidegramIntro5Title">Geen advertenties</string>
+    <string name="HidegramIntro5Text">Gesponsorde berichten zijn verborgen. Uit foto\'s die je als bestand stuurt, worden locatie en cameragegevens verwijderd.</string>
 </resources>

@@ -165,6 +165,16 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider bottomPanelChatActivity(Theme.ResourcesProvider resourcesProvider) {
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            // safegram: MD3 composer — opaque surfaceContainerHigh capsule, no glass rim
+            return new BlurredBackgroundProviderBuilder(resourcesProvider)
+                    .setBackgroundColor((r, isDark) -> ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_chat_messagePanelBackground, r), 255))
+                    .setStrokeColorTop(0, 0)
+                    .setStrokeColorBottom(0, 0)
+                    .setShadowColor(0, 0)
+                    .setStrokeWidth(0, 0)
+                    .build();
+        }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
                 .setBackgroundColor((r, isDark) -> {
                     if (!checkBlurEnabled(resourcesProvider)) {
@@ -227,6 +237,9 @@ public class BlurredBackgroundProviderImpl {
                 }
             }
                 .setBackgroundColor((r, isDark) -> {
+                    if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                        return org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh(); // safegram: tonal header pieces
+                    }
                     if (!checkBlurEnabled(resourcesProvider)) {
                         return ColorUtils.setAlphaComponent(Theme.getColor(isDark ?
                             Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);
@@ -251,16 +264,20 @@ public class BlurredBackgroundProviderImpl {
     }
 
     public static BlurredBackgroundProvider simpleActionBar(Theme.ResourcesProvider resourcesProvider) {
+        final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider); // safegram: flat tonal header pieces, as in chats
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> {
+                if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                    return org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh();
+                }
                 final float alpha = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.80f;
                 final int colorBg = Theme.getColor(Theme.key_windowBackgroundGray, r);
                 final int colorTarget = Theme.getColor(Theme.key_windowBackgroundWhite, r);
                 return solveSrcColor(colorBg, colorTarget, alpha);
             })
-            .setStrokeColorTop(0xFFFFFFFF, 0x20FFFFFF)
-            .setStrokeColorBottom(0xFFFFFFFF, 0x14FFFFFF)
-            .setShadowColor(0x16333333, 0)
+            .setStrokeColorTop(md3 ? 0 : 0xFFFFFFFF, md3 ? 0 : 0x20FFFFFF)
+            .setStrokeColorBottom(md3 ? 0 : 0xFFFFFFFF, md3 ? 0 : 0x14FFFFFF)
+            .setShadowColor(md3 ? 0 : 0x16333333, 0)
             .setShadowLayer(dpf2(24 / 3f), 0, dpf2(7f / 3f))
             .setStrokeWidth(dpf2(0.55f), dpf2(0.55f))
             .build();

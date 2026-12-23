@@ -918,6 +918,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         seekbarView = new View(activity) {
             @Override
             protected void onDraw(Canvas canvas) {
+                seekbar.setPlaying(isPlaying && getAlpha() > 0); // hidegram
                 seekbar.draw(canvas, this);
             }
         };

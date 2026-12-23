@@ -1235,7 +1235,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            int height = currentType == 2 ? 80 : 48;
+            int height = currentType == 2 ? 80 : currentType == 0 ? org.telegram.messenger.mod.ModTheme.rowDp(48) : 48;
             if (currentType == 0) {
                 widthMeasureSpec = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY);
             }
@@ -1362,7 +1362,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         touchSlop = vc.getScaledTouchSlop();
 
         Rect padding = new Rect();
-        shadowDrawable = new FilterTrackingDrawable(context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate());
+        Drawable sheetBackground = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+        if (resourcesProvider == null) {
+            sheetBackground = org.telegram.messenger.mod.Md3Shape.wrap(sheetBackground, 28, 0, true); // safegram: MD3 bottom sheet
+        }
+        shadowDrawable = new FilterTrackingDrawable(sheetBackground);
         shadowDrawable.setColorFilter(themedBackgroundFilter = new PorterDuffColorFilter(internalBackgroundColor = getThemedColor(Theme.key_dialogBackground), PorterDuff.Mode.MULTIPLY));
         shadowDrawable.getPadding(padding);
         backgroundPaddingLeft = padding.left;
@@ -1607,8 +1611,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             titleView.setText(title);
             if (bigTitle) {
                 ThemeBind.textColor(titleView, Theme.key_dialogTextBlack, resourcesProvider);
-                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-                titleView.setTypeface(AndroidUtilities.bold());
+                final boolean md3Title = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider); // safegram: MD3 titleLarge, regular
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, md3Title ? 22 : 20);
+                if (!md3Title) {
+                    titleView.setTypeface(AndroidUtilities.bold());
+                }
                 titleView.setPadding(dp(21), dp(multipleLinesTitle ? 14 : 6), dp(21), dp(8));
             } else {
                 ThemeBind.textColor(titleView, Theme.key_dialogTextGray2, resourcesProvider);
@@ -1654,8 +1661,9 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     }
                     BottomSheetCell cell = new BottomSheetCell(getContext(), cellType, resourcesProvider);
                     cell.setTextAndIcon(items[a], itemIcons != null ? itemIcons[a] : 0, null, bigTitle);
-                    containerView.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.LEFT | Gravity.TOP, 0, topOffset, 0, 0));
-                    topOffset += 48;
+                    final int rowHeight = cellType == 0 ? org.telegram.messenger.mod.ModTheme.rowDp(48) : 48; // safegram: MD3 56dp rows
+                    containerView.addView(cell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, rowHeight, Gravity.LEFT | Gravity.TOP, 0, topOffset, 0, 0));
+                    topOffset += rowHeight;
                     cell.setTag(a);
                     cell.setOnClickListener(v -> dismissWithButtonClick((Integer) v.getTag()));
                     itemViews.add(cell);

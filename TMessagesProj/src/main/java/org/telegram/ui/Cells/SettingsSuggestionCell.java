@@ -52,7 +52,7 @@ public class SettingsSuggestionCell extends LinearLayout {
         textView.setEllipsize(TextUtils.TruncateAt.END);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlueHeader, resourcesProvider);
-        addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 21, 15, 21, 0));
+        addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(21), 15, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
         detailTextView = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
         ThemeBind.textColor(detailTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -61,11 +61,11 @@ public class SettingsSuggestionCell extends LinearLayout {
         ThemeBind.highlightColor(detailTextView, Theme.key_windowBackgroundWhiteLinkSelection, resourcesProvider);
         detailTextView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         detailTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-        addView(detailTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 21, 14, 21, 0));
+        addView(detailTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, org.telegram.messenger.mod.ModTheme.side(21), 14, org.telegram.messenger.mod.ModTheme.side(21), 0));
 
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(HORIZONTAL);
-        addView(linearLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 21, 16, 21, 15));
+        addView(linearLayout, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, org.telegram.messenger.mod.ModTheme.side(21), 16, org.telegram.messenger.mod.ModTheme.side(21), 15));
 
         for (int a = 0; a < 2; a++) {
             TextView textView = new TextView(context);

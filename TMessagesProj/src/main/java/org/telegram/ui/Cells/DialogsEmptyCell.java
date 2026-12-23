@@ -189,6 +189,25 @@ public class DialogsEmptyCell extends LinearLayout {
         } else {
             imageView.setVisibility(GONE);
         }
+        if (currentType != TYPE_WELCOME_WITH_CONTACTS && currentType != TYPE_WELCOME_NO_CONTACTS
+                && org.telegram.messenger.mod.ModTheme.isMd3()) {
+            // safegram: an outlined icon on a tonal circle instead of the folder animation
+            final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor(org.telegram.messenger.mod.Md3Palette.secondaryContainer());
+            imageView.setBackground(circle);
+            imageView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            imageView.setPadding(AndroidUtilities.dp(28), AndroidUtilities.dp(28), AndroidUtilities.dp(28), AndroidUtilities.dp(28));
+            imageView.clearAnimationDrawable();
+            imageView.setImageResource(R.drawable.msg_folders);
+            imageView.setColorFilter(org.telegram.messenger.mod.Md3Palette.onSecondaryContainer());
+            prevIcon = 0;
+        } else {
+            imageView.setBackground(null);
+            imageView.setPadding(0, 0, 0, 0);
+            imageView.setScaleType(ImageView.ScaleType.CENTER);
+            imageView.clearColorFilter();
+        }
         if (AndroidUtilities.isTablet() && !AndroidUtilities.isSmallTablet()) {
             help = help.replace('\n', ' ');
         }

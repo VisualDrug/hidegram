@@ -90,6 +90,9 @@ public class DialogRadioCell extends FrameLayout {
 
     /** Horizontal text padding: 23 in dialogs, 21 in settings lists to line up with headers and switches. */
     public void setHorizontalPadding(int paddingDp) {
+        if (paddingDp == 21) {
+            paddingDp = org.telegram.messenger.mod.ModTheme.side(21); // safegram
+        }
         if (padding != paddingDp) {
             padding = paddingDp;
             ((MarginLayoutParams) valueTextView.getLayoutParams()).leftMargin = dp(paddingDp);

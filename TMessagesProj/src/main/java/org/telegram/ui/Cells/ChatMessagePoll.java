@@ -1908,7 +1908,7 @@ class ChatMessagePoll {
                         final float r = dp(multipleChoice ? 8f : 8.5f);
                         if (multipleChoice) {
                             canvas.drawRoundRect(cx - r, cy - r, cx + r, cy + r,
-                                dp(4), dp(4), Theme.chat_instantViewRectPaint);
+                                dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 2 : 4), dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 2 : 4), Theme.chat_instantViewRectPaint);
                         } else {
                             canvas.drawCircle(cx, cy, r, Theme.chat_instantViewRectPaint);
                         }
@@ -1923,7 +1923,7 @@ class ChatMessagePoll {
                         }
                         cell.pollCheckBox[a].setColor(-1, cell.currentMessageObject.isOutOwner() ? Theme.key_chat_outAudioSeekbarFill : Theme.key_chat_inAudioSeekbarFill, key);
                         cell.pollCheckBox[a].setBounds(-dp(todoAllowed ? 35 : 22) - size / 2, dp(9) - size / 2, size, size);
-                        cell.pollCheckBox[a].setCustomRadius(multipleChoice ? dp(5) : 0);
+                        cell.pollCheckBox[a].setCustomRadius(multipleChoice ? dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 3 : 5) : 0); // safegram: MD3 checkbox corners
                         cell.pollCheckBox[a].setSize(multipleChoice ? 19 : 20);
                         cell.pollCheckBox[a].draw(canvas);
                         if (button.task != null && button.avatarImageReceiver != null) {

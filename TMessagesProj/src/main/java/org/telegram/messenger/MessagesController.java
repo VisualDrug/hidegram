@@ -580,13 +580,13 @@ public class MessagesController extends BaseController implements NotificationCe
     public int transcribeButtonPressed;
 
     public boolean starsPurchaseAvailable() {
-        return !config.starsLocked.get();
+        return !config.starsLocked.get() && !org.telegram.messenger.mod.ModFeatures.promosHidden(); // safegram
     }
     public boolean premiumFeaturesBlocked() {
-        return config.premiumLocked.get() && !getUserConfig().isPremium();
+        return (config.premiumLocked.get() || org.telegram.messenger.mod.ModFeatures.promosHidden()) && !getUserConfig().isPremium(); // safegram
     }
     public boolean premiumPurchaseBlocked() {
-        return config.premiumLocked.get();
+        return config.premiumLocked.get() || org.telegram.messenger.mod.ModFeatures.promosHidden(); // safegram
     }
 
 
@@ -601,9 +601,11 @@ public class MessagesController extends BaseController implements NotificationCe
     private AiTonesController tonesController;
 
     public boolean isTranslationsManualEnabled() {
+        if (org.telegram.messenger.mod.ModFeatures.aiDisabled()) return false; // safegram: translation counts as AI
         return !"disabled".equals(config.translationsManualEnabled.get());
     }
     public boolean isTranslationsAutoEnabled() {
+        if (org.telegram.messenger.mod.ModFeatures.aiDisabled()) return false; // safegram: translation counts as AI
         return !"disabled".equals(config.translationsAutoEnabled.get());
     }
 
@@ -1647,9 +1649,9 @@ public class MessagesController extends BaseController implements NotificationCe
         maxFolderPinnedDialogsCountPremium = mainPreferences.getInt("maxFolderPinnedDialogsCountPremium", 100);
         maxMessageLength = mainPreferences.getInt("maxMessageLength", 4096);
         maxCaptionLength = mainPreferences.getInt("maxCaptionLength", 1024);
-        mapProvider = mainPreferences.getInt("mapProvider", 0);
-        availableMapProviders = mainPreferences.getInt("availableMapProviders", 3);
-        mapKey = mainPreferences.getString("pk", null);
+        mapProvider = 2; // safegram: Telegram only, never Yandex or Google
+        availableMapProviders = 1; // the bit AlertsCreator.showSecretLocationAlert shows as "Telegram"
+        mapKey = null;
         installReferer = mainPreferences.getString("installReferer", null);
         revokeTimeLimit = mainPreferences.getInt("revokeTimeLimit", 2147483647);
         revokeTimePmLimit = mainPreferences.getInt("revokeTimePmLimit", 2147483647);
@@ -3664,44 +3666,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 config.static_maps_provider = "telegram";
             }
 
+            // safegram: map previews always come through Telegram, whatever provider the server names
             mapKey = null;
             mapProvider = 2;
-            availableMapProviders = 0;
-            FileLog.d("map providers = " + config.static_maps_provider);
-            String[] providers = config.static_maps_provider.split(",");
-            for (int a = 0; a < providers.length; a++) {
-                String[] mapArgs = providers[a].split("\\+");
-                if (mapArgs.length > 0) {
-                    String[] typeAndKey = mapArgs[0].split(":");
-                    if (typeAndKey.length > 0) {
-                        if ("yandex".equals(typeAndKey[0])) {
-                            if (a == 0) {
-                                if (mapArgs.length > 1) {
-                                    mapProvider = 3;
-                                } else {
-                                    mapProvider = 1;
-                                }
-                            }
-                            availableMapProviders |= 4;
-                        } else if ("google".equals(typeAndKey[0])) {
-                            if (a == 0) {
-                                if (mapArgs.length > 1) {
-                                    mapProvider = 4;
-                                }
-                            }
-                            availableMapProviders |= 1;
-                        } else if ("telegram".equals(typeAndKey[0])) {
-                            if (a == 0) {
-                                mapProvider = 2;
-                            }
-                            availableMapProviders |= 2;
-                        }
-                        if (typeAndKey.length > 1) {
-                            mapKey = typeAndKey[1];
-                        }
-                    }
-                }
-            }
+            availableMapProviders = 1;
 
             SharedPreferences.Editor editor = mainPreferences.edit();
             editor.putBoolean("remoteConfigLoaded", remoteConfigLoaded);
@@ -14301,7 +14269,7 @@ public class MessagesController extends BaseController implements NotificationCe
             req.token_type = SharedConfig.pushType;
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
-                if (a != currentAccount && userConfig.isClientActivated()) {
+                if (false && a != currentAccount && userConfig.isClientActivated()) { // safegram: never list the other accounts
                     req.other_uids.add(userConfig.getClientUserId());
                 }
             }
@@ -14373,6 +14341,10 @@ public class MessagesController extends BaseController implements NotificationCe
         if (TextUtils.isEmpty(regid) || registeringForPush || getUserConfig().getClientUserId() == 0) {
             return;
         }
+        if (pushType == PushListenerController.PUSH_TYPE_FIREBASE && !ApplicationLoader.getPushProvider().hasServices()
+                || !org.telegram.messenger.mod.ModPush.mayRegister(currentAccount)) {
+            return; // safegram: push off, or an account with its own password (the server must not tie it to this phone)
+        }
         if (getUserConfig().registeredForPush && regid.equals(SharedConfig.pushString)) {
             return;
         }
@@ -14390,7 +14362,7 @@ public class MessagesController extends BaseController implements NotificationCe
         req.secret = SharedConfig.pushAuthKey;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig userConfig = UserConfig.getInstance(a);
-            if (a != currentAccount && userConfig.isClientActivated()) {
+            if (false && a != currentAccount && userConfig.isClientActivated()) { // safegram: do not tell Telegram which accounts share this phone
                 long uid = userConfig.getClientUserId();
                 req.other_uids.add(uid);
                 if (BuildVars.LOGS_ENABLED) {
@@ -18701,6 +18673,11 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
                                 continue;
                             }
+                            if (org.telegram.messenger.mod.AccountLock.isHidden(currentAccount)
+                                    || org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, call.admin_id)) {
+                                // safegram: no ringing screen with name and photo; not "busy" either, which would tell the caller we are online
+                                continue;
+                            }
                             boolean notificationsDisabled = false;
                             if (!NotificationManagerCompat.from(ApplicationLoader.applicationContext).areNotificationsEnabled()) {
                                 notificationsDisabled = true;
@@ -19904,6 +19881,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        if (org.telegram.messenger.mod.ModConfig.isAdBlockEnabled()) {
+            return null;
+        }
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;
@@ -22038,6 +22018,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean storiesEnabled() {
+        if (org.telegram.messenger.mod.ModFeatures.storiesHidden()) {
+            return false; // safegram
+        }
         switch (storiesPosting) {
             case "premium":
                 return getUserConfig().isPremium();
@@ -22068,6 +22051,14 @@ public class MessagesController extends BaseController implements NotificationCe
 
     /** The news_feed app config: the News main tab offered to this user (else Contacts, and the optional Calls tab, as before it). */
     public boolean newsFeedAllowed() {
+        if (org.telegram.messenger.mod.ModFeatures.newsHidden()) {
+            return false; // safegram
+        }
+        return newsFeedOffered();
+    }
+
+    /** hidegram: the server offers News to this account, whether or not the user shows it. */
+    public boolean newsFeedOffered() {
         final String v = config.newsFeed.get();
         if (v == null) return false;
         switch (v) {
@@ -22081,9 +22072,9 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
-    /** The Calls main tab takes the place of Settings: the user turned it on, and News are not there instead. */
+    /** hidegram: the Calls main tab depends only on the mod's "Bottom tabs" setting, News or not. */
     public boolean callsTabShown() {
-        return getUserConfig().showCallsTab && !newsFeedAllowed();
+        return !org.telegram.messenger.mod.ModFeatures.callsTabHidden();
     }
 
     /** The speech_to_text app config: on-device speech recognition offered to this user. */

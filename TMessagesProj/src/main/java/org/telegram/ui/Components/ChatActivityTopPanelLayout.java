@@ -68,14 +68,15 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
 
         clipRectF.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getPaddingTop() + bgHeight);
 
-        final float r = Math.min(dp(18), Math.min(clipRectF.width(), clipRectF.height()) / 2f);
+        final int radius = org.telegram.messenger.mod.ModTheme.isMd3() ? org.telegram.messenger.mod.Md3Shape.TOP_PANEL : 18;
+        final float r = Math.min(dp(radius), Math.min(clipRectF.width(), clipRectF.height()) / 2f);
         clipPath.rewind();
         clipPath.addRoundRect(clipRectF, r, r, Path.Direction.CW);
 
         if (backgroundDrawable != null) {
             backgroundDrawable.setAlpha((int) (bgAlpha * 255));
             backgroundDrawable.setBounds(getPaddingLeft() - dp(7), 0, getMeasuredWidth() - getPaddingRight() + dp(7), getPaddingTop() + getPaddingBottom() + (int) bgHeight);
-            backgroundDrawable.setRadius(Math.min(dp(18), bgHeight / 2));
+            backgroundDrawable.setRadius(Math.min(dp(radius), bgHeight / 2));
         }
     }
 
@@ -163,7 +164,9 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
             Theme.dividerPaint.setAlpha((int) (wasAlpha * alpha));
             final float offsetL = getPaddingLeft() + dp(16) * (1f - alpha);
             final float offsetR = getPaddingRight() + dp(16) * (1f - alpha);
-            canvas.drawLine(offsetL, top, getWidth() - offsetR, top, Theme.dividerPaint);
+            if (!org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: no hairlines
+                canvas.drawLine(offsetL, top, getWidth() - offsetR, top, Theme.dividerPaint);
+            }
             Theme.dividerPaint.setAlpha(wasAlpha);
         }
 

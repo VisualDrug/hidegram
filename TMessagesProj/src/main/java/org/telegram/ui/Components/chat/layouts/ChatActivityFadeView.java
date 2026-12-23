@@ -1,5 +1,6 @@
 package org.telegram.ui.Components.chat.layouts;
 
+import org.telegram.messenger.AndroidUtilities;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -165,13 +166,46 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
-        if (Theme.isCompactMode(resourcesProvider)) {
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            drawMd3Fades(canvas);
+        } else if (Theme.isCompactMode(resourcesProvider)) {
             drawCompactFades(canvas);
         } else {
             fadeDrawableTop.draw(canvas);
             fadeDrawableBottom.draw(canvas);
         }
         drawOverlay(canvas);
+    }
+
+    private final Paint md3Paint = new Paint();
+    private Shader md3Top, md3Bottom;
+    private long md3Key;
+
+    /** safegram: soft surface gradients, solid behind the status bar and under the input. */
+    private void drawMd3Fades(Canvas canvas) {
+        final int color = org.telegram.messenger.mod.Md3Palette.surface();
+        final int h = getMeasuredHeight();
+        final long key = ((long) color << 32) ^ ((long) fadeZoneTop << 20) ^ ((long) fadeZoneBottom << 8) ^ h;
+        if (md3Top == null || md3Key != key) {
+            md3Key = key;
+            final int none = color & 0x00ffffff;
+            final int most = ColorUtils.setAlphaComponent(color, 0xD0);
+            final float status = fadeZoneTop > 0 ? Math.min(.6f, AndroidUtilities.statusBarHeight / (float) fadeZoneTop) : 0;
+            md3Top = new LinearGradient(0, 0, 0, Math.max(1, fadeZoneTop), new int[] { color, color, most, none },
+                    new float[] { 0, status, status + (1 - status) * .65f, 1 }, Shader.TileMode.CLAMP);
+            md3Bottom = new LinearGradient(0, h - Math.max(1, fadeZoneBottom), 0, h, new int[] { none, most, color },
+                    new float[] { 0, .45f, 1 }, Shader.TileMode.CLAMP);
+        }
+        if (fadeZoneTop > 0 && fadeDrawableTop.getAlpha() > 0) {
+            md3Paint.setShader(md3Top);
+            md3Paint.setAlpha(fadeDrawableTop.getAlpha());
+            canvas.drawRect(0, 0, getMeasuredWidth(), fadeZoneTop, md3Paint);
+        }
+        if (fadeZoneBottom > 0) {
+            md3Paint.setShader(md3Bottom);
+            md3Paint.setAlpha(0xFF);
+            canvas.drawRect(0, h - fadeZoneBottom, getMeasuredWidth(), h, md3Paint);
+        }
     }
 
     // compact mode follows the design: the background fades out from the edges, through the middle color at 56% (theme keys)

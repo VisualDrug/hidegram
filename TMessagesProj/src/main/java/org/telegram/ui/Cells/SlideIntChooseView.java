@@ -73,7 +73,7 @@ public class SlideIntChooseView extends FrameLayout implements Theme.Colorable {
         minText.setEmojiCacheType(AnimatedEmojiDrawable.CACHE_TYPE_COLORABLE);
         minText.setEmojiColor(Color.WHITE);
         minText.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(minText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 25, Gravity.TOP, 22, 13, 22, 0));
+        addView(minText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 25, Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(22), 13, org.telegram.messenger.mod.ModTheme.side(22), 0));
 
         valueText = new AnimatedTextView(context, false, true, true);
         valueText.setAnimationProperties(.3f, 0, 220, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -83,7 +83,7 @@ public class SlideIntChooseView extends FrameLayout implements Theme.Colorable {
         valueText.setEmojiColor(Color.WHITE);
         valueText.setEmojiCacheType(AnimatedEmojiDrawable.CACHE_TYPE_COLORABLE);
         valueText.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(valueText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 25, Gravity.TOP, 22, 13, 22, 0));
+        addView(valueText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 25, Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(22), 13, org.telegram.messenger.mod.ModTheme.side(22), 0));
 
         maxText = new AnimatedTextView(context, true, true, true);
         maxText.setAnimationProperties(.3f, 0, 220, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -93,7 +93,7 @@ public class SlideIntChooseView extends FrameLayout implements Theme.Colorable {
         maxText.setEmojiColor(Color.WHITE);
         maxText.setEmojiCacheType(AnimatedEmojiDrawable.CACHE_TYPE_COLORABLE);
         maxText.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        addView(maxText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 25, Gravity.TOP, 22, 13, 22, 0));
+        addView(maxText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 25, Gravity.TOP, org.telegram.messenger.mod.ModTheme.side(22), 13, org.telegram.messenger.mod.ModTheme.side(22), 0));
 
         seekBarView = new SeekBarView(context, resourcesProvider) {
             @Override

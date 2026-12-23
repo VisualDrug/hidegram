@@ -637,6 +637,12 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         seekBarView = new SeekBarView(context, resourcesProvider) {
             @Override
+            protected void onDraw(Canvas canvas) {
+                setPlaying(!MediaController.getInstance().isMessagePaused()); // hidegram
+                super.onDraw(canvas);
+            }
+
+            @Override
             boolean onTouch(MotionEvent ev) {
                 if (rewindingState != 0) {
                     return false;
@@ -1859,6 +1865,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     }
                 }
                 if (id == NotificationCenter.messagePlayingPlayStateChanged) {
+                    seekBarView.invalidate(); // hidegram: starts or settles the wave
                     if (MediaController.getInstance().getPlayingMessageObject() != null) {
                         if (MediaController.getInstance().isMessagePaused()) {
                             startForwardRewindingSeek();

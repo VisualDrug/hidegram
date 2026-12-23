@@ -98,6 +98,9 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
 
     @Override
     public boolean onFragmentCreate() {
+        if (org.telegram.messenger.mod.ChatPrivacy.needsUnlock(this)) {
+            return false; // safegram: locked chat
+        }
         type = getArguments().getInt("type", TYPE_MEDIA);
         dialogId = getArguments().getLong("dialog_id");
         topicId = getArguments().getLong("topic_id", 0);

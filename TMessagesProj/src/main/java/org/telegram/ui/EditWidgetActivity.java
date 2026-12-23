@@ -980,7 +980,7 @@ public class EditWidgetActivity extends BaseFragment {
                         } else if (widgetType == TYPE_CONTACTS) {
                             builder.append(LocaleController.getString(R.string.EditWidgetContactsInfo));
                         }
-                        if (SharedConfig.passcodeHash.length() > 0) {
+                        if (org.telegram.messenger.mod.AccountLock.hasLock(currentAccount)) {
                             builder.append("\n\n").append(AndroidUtilities.replaceTags(LocaleController.getString(R.string.WidgetPasscode2)));
                         }
                         cell.setText(builder);

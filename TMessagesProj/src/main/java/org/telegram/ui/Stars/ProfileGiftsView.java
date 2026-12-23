@@ -381,6 +381,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         if (!MessagesController.getInstance(currentAccount).config.enableGiftsInProfile.get()) {
             return;
         }
+        if (org.telegram.messenger.mod.ModFeatures.promosHidden()) { // safegram: no gifts around the avatar
+            gifts.clear();
+            giftIds.clear();
+            invalidate();
+            return;
+        }
 
         maxCount = MessagesController.getInstance(currentAccount).config.stargiftsPinnedToTopLimit.get();
         oldGifts.clear();

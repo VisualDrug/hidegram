@@ -184,6 +184,10 @@ public class DarkThemeResourceProvider implements Theme.ResourcesProvider {
         sparseIntArray.put(Theme.key_glass_targetMainTopPanel, -15198183);
 
         appendColors();
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            // safegram: stories and other always-dark surfaces use the MD3 dark scheme
+            org.telegram.messenger.mod.Md3Palette.applyToNight(sparseIntArray);
+        }
         dividerPaint.setColor(getColor(Theme.key_divider));
     }
 

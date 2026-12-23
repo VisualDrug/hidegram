@@ -1617,8 +1617,17 @@ public class FileLoader extends BaseController {
         return "";
     }
 
+    /**
+     * safegram: keys of encrypted cached media (.key, .enc.key). Not in cache/, which now holds the media cache
+     * and is allowed by isInternalUri: a key there could be sent out through a crafted share intent.
+     */
     public static File getInternalCacheDir() {
-        return ApplicationLoader.applicationContext.getCacheDir();
+        File dir = new File(ApplicationLoader.applicationContext.getNoBackupFilesDir(), "tgkeys");
+        if (!dir.isDirectory()) {
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+        }
+        return dir;
     }
 
     public static String getDocumentExtension(TLRPC.Document document) {

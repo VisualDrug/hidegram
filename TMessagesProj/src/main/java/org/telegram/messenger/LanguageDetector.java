@@ -9,7 +9,7 @@ public class LanguageDetector {
     }
 
     public static boolean hasSupport() {
-        return true;
+        return !org.telegram.messenger.mod.ModFeatures.aiDisabled(); // safegram: ML Kit language-id counts as AI
     }
 
     public static void detectLanguage(String text, StringCallback onSuccess, ExceptionCallback onFail) {
@@ -17,6 +17,10 @@ public class LanguageDetector {
     }
 
     public static void detectLanguage(String text, StringCallback onSuccess, ExceptionCallback onFail, boolean initializeFirst) {
+        if (org.telegram.messenger.mod.ModFeatures.aiDisabled()) { // safegram
+            if (onFail != null) onFail.run(null);
+            return;
+        }
         try {
             if (initializeFirst) {
                 com.google.mlkit.common.sdkinternal.MlKitContext.zza(ApplicationLoader.applicationContext);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">Português (Brasil)</string>
     <string name="English">Inglês</string>
     <string name="LanguageNameInEnglish">Portuguese (Brazil)</string>
@@ -1192,18 +1192,6 @@
     <string name="PermissionDrawAboveOtherAppsTitle">Picture-in-Picture</string>
     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Chat de vídeo flutuante</string>
     <!--Intro view-->
-    <string name="Page1Title">Telegram</string>
-    <string name="Page2Title">Rápido</string>
-    <string name="Page3Title">Gratuito</string>
-    <string name="Page4Title">Seguro</string>
-    <string name="Page5Title">Poderoso</string>
-    <string name="Page6Title">Baseado em Nuvem</string>
-    <string name="Page1Message">O aplicativo de mensagem mais **rápido** do mundo.\nÉ **gratuito** e **seguro**.</string>
-    <string name="Page2Message">O **Telegram** entrega mensagens mais rápido que qualquer outro app.</string>
-    <string name="Page3Message">O **Telegram** oferece espaço em\nnuvem ilimitado e gratuito para\nchats e mídias.</string>
-    <string name="Page4Message">O **Telegram** mantém suas mensagens\nseguras contra ataques de hackers.</string>
-    <string name="Page5Message">O **Telegram** não tem limites no\ntamanho das suas mídias e chats.</string>
-    <string name="Page6Message">O **Telegram** permite que você\nacesse suas mensagens\nem vários dispositivos.</string>
     <string name="StartMessaging">Comece a Conversar</string>
     <!--contacts shortcuts-->
     <string name="ContactShortcutMessage">Mensagem para %1$s</string>
@@ -1249,4 +1237,14 @@
     <string name="RemindDayAt">\'Lembrar em\' d \'de\' MMM \'às\' HH:mm</string>
     <string name="RemindDayYearAt">\'Lembrar em\' d \'de\' MMM \'de\' yyyy \'às\' HH:mm</string>
     <string name="BotsMenuTitle">Menu</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">Um cliente não oficial do Telegram\nque coloca a privacidade em primeiro lugar.</string>
+    <string name="HidegramIntro2Title">Uma senha para cada conta</string>
+    <string name="HidegramIntro2Text">Uma conta com senha só abre com ela. Você também pode ocultá-la totalmente da lista.</string>
+    <string name="HidegramIntro3Title">Senha de pânico</string>
+    <string name="HidegramIntro3Text">Parece um desbloqueio normal, mas sai de todas as contas com senha e apaga o cache de mídia.</string>
+    <string name="HidegramIntro4Title">Modo fantasma</string>
+    <string name="HidegramIntro4Text">Leia sem enviar confirmação de leitura e não mostre quando está online ou digitando.</string>
+    <string name="HidegramIntro5Title">Sem anúncios</string>
+    <string name="HidegramIntro5Text">As mensagens patrocinadas ficam ocultas. A localização e os dados da câmera são removidos das fotos enviadas como arquivo.</string>
 </resources>

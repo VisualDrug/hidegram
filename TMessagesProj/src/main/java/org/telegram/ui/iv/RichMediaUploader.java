@@ -12,6 +12,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.mod.ExifStripper;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 
@@ -116,29 +117,35 @@ public class RichMediaUploader implements NotificationCenter.NotificationCenterD
             if (listener != null && videoWidth > 0 && videoHeight > 0) {
                 listener.onWidthHeightResolved(videoWidth, videoHeight);
             }
-            beginUpload(path);
+            Utilities.globalQueue.postRunnable(() -> beginCleanUpload(path));
             return;
         }
         if (isDocument) {
             Utilities.globalQueue.postRunnable(() -> {
                 documentThumbPath = generateDocumentThumb();
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (!cancelled && !finished) beginUpload(path);
-                });
+                beginCleanUpload(path);
             });
             return;
         }
         if (isAudio) {
-            beginUpload(path);
+            Utilities.globalQueue.postRunnable(() -> beginCleanUpload(path));
             return;
         }
         resolvePhotoDimensions();
-        Utilities.globalQueue.postRunnable(() -> {
-            final String jpegPath = ensureJpegPath(path);
-            AndroidUtilities.runOnUIThread(() -> {
-                if (cancelled || finished) return;
-                beginUpload(jpegPath);
-            });
+        Utilities.globalQueue.postRunnable(() -> beginCleanUpload(ensureJpegPath(path)));
+    }
+
+    /** safegram: uploads the file without its metadata, or fails when it could not be cleaned. Not on the UI thread. */
+    private void beginCleanUpload(String filePath) {
+        final String cleanPath = isVideo ? ExifStripper.stripVideo(filePath) : ExifStripper.strip(filePath);
+        AndroidUtilities.runOnUIThread(() -> {
+            if (cancelled || finished) return;
+            if (cleanPath == null) {
+                SendMessagesHelper.showMetadataError(currentAccount);
+                finishWithError();
+                return;
+            }
+            beginUpload(cleanPath);
         });
     }
 

@@ -81,7 +81,9 @@ final class SimBindDiagnostics {
 
     /** sim_bind_diagnostics of help.getAppConfig; may be read from any thread. */
     boolean isEnabled() {
-        return MessagesController.getInstance(account).config.simBindDiagnostics.get();
+        // safegram: diagnostics only, login does not depend on them. Off: nothing is collected, logout goes at once
+        return !org.telegram.messenger.mod.ModConfig.get(org.telegram.messenger.mod.ModConfig.NO_TELEMETRY)
+                && MessagesController.getInstance(account).config.simBindDiagnostics.get();
     }
 
     static String newId() {

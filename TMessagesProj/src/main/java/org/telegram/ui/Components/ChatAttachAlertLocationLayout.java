@@ -164,6 +164,8 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
 
     private boolean ignoreIdleCamera;
     private boolean userLocationMoved;
+    /** The last camera move was started by the user's finger. */
+    private boolean cameraGesture;
     private boolean firstWas;
     private LocationActivityDelegate delegate;
 
@@ -190,8 +192,6 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
     private int nonClipSize;
 
     private final static int map_list_menu_map = 2;
-    private final static int map_list_menu_satellite = 3;
-    private final static int map_list_menu_hybrid = 4;
 
     public final static int LOCATION_TYPE_SEND = 0;
     public final static int LOCATION_TYPE_SEND_WITH_LIVE = 1;
@@ -357,8 +357,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         mapTypeButton.setAdditionalXOffset(AndroidUtilities.dp(10));
         mapTypeButton.setAdditionalYOffset(-AndroidUtilities.dp(10));
         mapTypeButton.addSubItem(map_list_menu_map, R.drawable.msg_map, LocaleController.getString(R.string.Map), resourcesProvider);
-        mapTypeButton.addSubItem(map_list_menu_satellite, R.drawable.msg_satellite, LocaleController.getString(R.string.Satellite), resourcesProvider);
-        mapTypeButton.addSubItem(map_list_menu_hybrid, R.drawable.msg_hybrid, LocaleController.getString(R.string.Hybrid), resourcesProvider);
+        mapTypeButton.setVisibility(View.GONE); // hidegram: OSM has one map type, nothing to choose
         mapTypeButton.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
         Drawable drawable = Theme.createSimpleSelectorCircleDrawable(AndroidUtilities.dp(40), getThemedColor(Theme.key_location_actionBackground), getThemedColor(Theme.key_location_actionPressedBackground));
         ScaleStateListAnimator.apply(mapTypeButton);
@@ -374,10 +373,6 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             }
             if (id == map_list_menu_map) {
                 map.setMapType(IMapsProvider.MAP_TYPE_NORMAL);
-            } else if (id == map_list_menu_satellite) {
-                map.setMapType(IMapsProvider.MAP_TYPE_SATELLITE);
-            } else if (id == map_list_menu_hybrid) {
-                map.setMapType(IMapsProvider.MAP_TYPE_HYBRID);
             }
         });
 
@@ -409,6 +404,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                 locationButton.setTag(Theme.key_location_actionActiveIcon);
                 adapter.setCustomLocation(null);
                 userLocationMoved = false;
+                userLocation = new Location(myLocation);
                 animateMapCamera(ApplicationLoader.getMapsProvider().newCameraUpdateLatLng(new IMapsProvider.LatLng(myLocation.getLatitude(), myLocation.getLongitude())));
             }
         });
@@ -544,6 +540,7 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
                     return;
                 }
             } else if (position == 1) {
+                syncPickedLocation();
                 if (delegate != null && userLocation != null) {
                     TLRPC.TL_messageMediaGeo location = new TLRPC.TL_messageMediaGeo();
                     location.geo = new TLRPC.TL_geoPoint();
@@ -1163,6 +1160,15 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         return parentAlert != null && parentAlert.baseFragment != null ? parentAlert.baseFragment.getParentActivity() : null;
     }
 
+    /** hidegram: the picked location is the point under the pin, also during a fling or after a zoom by a double tap. */
+    private void syncPickedLocation() {
+        if ((userLocationMoved || cameraGesture) && userLocation != null && map != null) {
+            final IMapsProvider.LatLng target = map.getCameraPosition().target;
+            userLocation.setLatitude(target.latitude);
+            userLocation.setLongitude(target.longitude);
+        }
+    }
+
     private void onMapInit() {
         if (map == null) {
             return;
@@ -1182,7 +1188,9 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
         map.getUiSettings().setCompassEnabled(false);
         map.setOnCameraMoveStartedListener(reason -> {
             pokeMapSnapshot();
-            if (reason == IMapsProvider.OnCameraMoveStartedListener.REASON_GESTURE) {
+            cameraGesture = reason == IMapsProvider.OnCameraMoveStartedListener.REASON_GESTURE;
+            if (cameraGesture) {
+                ignoreIdleCamera = false;
                 if (!scrolling && listView.getChildCount() > 0) {
                     View view = listView.getChildAt(0);
                     if (view != null) {
@@ -1205,6 +1213,12 @@ public class ChatAttachAlertLocationLayout extends ChatAttachAlert.AttachAlertLa
             if (ignoreIdleCamera) {
                 ignoreIdleCamera = false;
                 return;
+            }
+            if (cameraGesture && !userLocationMoved) {
+                // moved without ACTION_MOVE (a double tap): GPS updates must not take the pin back
+                ThemeBind.colorFilter(locationButton, Theme.key_location_actionIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+                locationButton.setTag(Theme.key_location_actionIcon);
+                userLocationMoved = true;
             }
             if (map != null) {
                 if (userLocation != null) {

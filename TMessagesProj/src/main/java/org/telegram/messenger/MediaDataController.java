@@ -522,6 +522,9 @@ public class MediaDataController extends BaseController {
     }
 
     public TLRPC.TL_attachMenuBots getAttachMenuBots() {
+        if (org.telegram.messenger.mod.ModFeatures.miniAppsHidden()) {
+            return org.telegram.messenger.mod.ModFeatures.NO_BOTS; // safegram: no mini apps in messenger / private mode
+        }
         return attachMenuBots;
     }
 
@@ -5007,7 +5010,7 @@ public class MediaDataController extends BaseController {
             maxShortcuts = 5;
         }
         ArrayList<TLRPC.TL_topPeer> hintsFinal = new ArrayList<>();
-        if (SharedConfig.passcodeHash.length() <= 0) {
+        if (!org.telegram.messenger.mod.ModShortcuts.blocked()) {
             for (int a = 0; a < hints.size(); a++) {
                 hintsFinal.add(hints.get(a));
                 if (hintsFinal.size() == maxShortcuts - 2) {
@@ -5253,6 +5256,7 @@ public class MediaDataController extends BaseController {
                         loading = false;
                         loaded = true;
                         hints = hintsNew;
+                        org.telegram.messenger.mod.ChatPrivacy.dropHiddenPeers(currentAccount, hints); // safegram
                         inlineBots = inlineBotsNew;
                         guestBots = guestsBotsNew;
                         webapps = webappsNew;
@@ -5303,6 +5307,7 @@ public class MediaDataController extends BaseController {
                             getUserConfig().botGuestRatingLoadTime = time;
                         } else {
                             hints = category.peers;
+                            org.telegram.messenger.mod.ChatPrivacy.dropHiddenPeers(currentAccount, hints); // safegram
                             long selfUserId = getUserConfig().getClientUserId();
                             for (int b = 0; b < hints.size(); b++) {
                                 TLRPC.TL_topPeer topPeer = hints.get(b);
@@ -5588,6 +5593,9 @@ public class MediaDataController extends BaseController {
                     }
                 }
                 if (peer == null) {
+                    if (org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, dialogId)) {
+                        return; // safegram: a hidden chat never becomes a top peer
+                    }
                     peer = new TLRPC.TL_topPeer();
                     peer.peer = new TLRPC.TL_peerUser();
                     peer.peer.user_id = dialogId;

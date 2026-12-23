@@ -47,8 +47,17 @@ public class BrowserHistory {
     private static LongSparseArray<BrowserHistory.Entry> historyById;
     private static ArrayList<Utilities.Callback<ArrayList<BrowserHistory.Entry>>> callbacks;
 
+    /** safegram: not in the media cache (isInternalUri allows sending files from there). */
     public static File getHistoryFile() {
-        return new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "webhistory.dat");
+        return new File(org.telegram.messenger.ApplicationLoader.getFilesDirFixed(), "webhistory.dat");
+    }
+
+    /**
+     * safegram: history is shared by all accounts, so while any account is locked
+     * none is kept: links opened in it must not show up in the others.
+     */
+    private static boolean disabled() {
+        return org.telegram.messenger.mod.AccountLock.anyLocked();
     }
 
     public static void preloadHistory() {
@@ -63,8 +72,13 @@ public class BrowserHistory {
             final LongSparseArray<Entry> historyById = new LongSparseArray<>();
 
             try {
+                //noinspection ResultOfMethodCallIgnored
+                new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "webhistory.dat").delete(); // safegram: old place
                 final File file = getHistoryFile();
-                if (file.exists()) {
+                if (disabled()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                } else if (file.exists()) {
                     final SerializedData stream = new SerializedData(file);
                     final long count = stream.readInt64(true);
                     for (long i = 0; i < count; ++i) {
@@ -100,6 +114,10 @@ public class BrowserHistory {
     }
 
     public static ArrayList<BrowserHistory.Entry> getHistory(Utilities.Callback<ArrayList<BrowserHistory.Entry>> loaded) {
+        if (disabled() && history != null) { // safegram: a passcode was set while the app ran
+            history.clear();
+            historyById.clear();
+        }
         boolean addedCallback = false;
         if (loaded != null && !historyLoaded) {
             if (callbacks == null) {
@@ -116,7 +134,7 @@ public class BrowserHistory {
     }
 
     public static void pushHistory(BrowserHistory.Entry entry) {
-        if (entry == null || entry.meta == null) return;
+        if (entry == null || entry.meta == null || disabled()) return;
         preloadHistory();
         BrowserHistory.Entry existingEntry = historyById.get(entry.id);
         if (existingEntry != null) {

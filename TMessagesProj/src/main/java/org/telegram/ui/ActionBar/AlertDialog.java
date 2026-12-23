@@ -243,6 +243,123 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     private boolean checkFocusable = true;
 
     private Drawable shadowDrawable;
+    private boolean md3, md3Colors;
+
+    /** safegram: title and text in the middle, like the sheet itself; long texts and lists keep to the start. */
+    private boolean md3Centered() {
+        return md3 && secondTitle == null;
+    }
+
+    private boolean md3CenteredMessage() {
+        return md3 && items == null && customView == null && (message == null || message.length() <= 200);
+    }
+
+    /** safegram: the pills under the dialog's buttons, a step lighter than the card. */
+    private int md3ButtonColor() {
+        final boolean dark = ColorUtils.calculateLuminance(backgroundColor | 0xFF000000) < 0.5;
+        return ColorUtils.blendARGB(backgroundColor, 0xFFFFFFFF, dark ? 0.1f : 0.65f);
+    }
+
+    /**
+     * safegram: the buttons of an MD3 dialog. One fills the row, two share it when both labels fit, more go one under
+     * another with the main one on top. The pills are drawn here, as callers replace the buttons' own backgrounds.
+     */
+    private class Md3Buttons extends FrameLayout {
+        private final int[] ROW = {Dialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE_2, Dialog.BUTTON_NEGATIVE, Dialog.BUTTON_POSITIVE};
+        private final int[] COLUMN = {Dialog.BUTTON_POSITIVE, Dialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE_2, Dialog.BUTTON_NEGATIVE};
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean forceColumn;
+        private boolean column;
+
+        Md3Buttons(Context context, boolean forceColumn) {
+            super(context);
+            this.forceColumn = forceColumn;
+        }
+
+        private ArrayList<View> buttons(int[] order) {
+            final ArrayList<View> result = new ArrayList<>();
+            for (int tag : order) {
+                final View button = findViewWithTag(tag);
+                if (button != null && button.getVisibility() != GONE) {
+                    result.add(button);
+                }
+            }
+            return result;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            final int width = MeasureSpec.getSize(widthMeasureSpec);
+            final int inner = Math.max(0, width - getPaddingLeft() - getPaddingRight());
+            final ArrayList<View> buttons = buttons(ROW);
+            final int count = buttons.size();
+            column = forceColumn || count > 2;
+            if (!column && count == 2) {
+                for (View button : buttons) {
+                    button.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(dp(48), MeasureSpec.EXACTLY));
+                    column |= button.getMeasuredWidth() > (inner - dp(8)) / 2;
+                }
+            }
+            final int buttonWidth = column || count < 2 ? inner : (inner - dp(8)) / 2;
+            for (int i = 0; i < getChildCount(); i++) {
+                final View child = getChildAt(i);
+                if (child.getTag() == null) {
+                    measureChild(child, widthMeasureSpec, heightMeasureSpec);
+                } else if (child.getVisibility() != GONE) {
+                    child.measure(MeasureSpec.makeMeasureSpec(buttonWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(48), MeasureSpec.EXACTLY));
+                }
+            }
+            final int rows = column ? count : Math.min(1, count);
+            setMeasuredDimension(width, getPaddingTop() + getPaddingBottom() + rows * dp(48) + Math.max(0, rows - 1) * dp(8));
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            final ArrayList<View> buttons = buttons(column ? COLUMN : ROW);
+            for (int i = 0; i < buttons.size(); i++) {
+                final View button = buttons.get(i);
+                final int index = LocaleController.isRTL ? buttons.size() - 1 - i : i;
+                final int x = getPaddingLeft() + (column ? 0 : index * (button.getMeasuredWidth() + dp(8)));
+                final int y = getPaddingTop() + (column ? i * dp(48 + 8) : 0);
+                button.layout(x, y, x + button.getMeasuredWidth(), y + button.getMeasuredHeight());
+            }
+            final View positive = findViewWithTag(Dialog.BUTTON_POSITIVE);
+            for (int i = 0; i < getChildCount(); i++) {
+                final View child = getChildAt(i);
+                if (child.getTag() == null) { // a progress over the main button
+                    final int x = positive == null ? 0 : positive.getLeft() + (positive.getMeasuredWidth() - child.getMeasuredWidth()) / 2;
+                    final int y = positive == null ? 0 : positive.getTop() + (positive.getMeasuredHeight() - child.getMeasuredHeight()) / 2;
+                    child.layout(x, y, x + child.getMeasuredWidth(), y + child.getMeasuredHeight());
+                }
+            }
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            paint.setColor(md3ButtonColor());
+            for (int i = 0; i < getChildCount(); i++) {
+                final View child = getChildAt(i);
+                if (child.getTag() != null && child.getVisibility() == VISIBLE) {
+                    canvas.drawRoundRect(child.getLeft(), child.getTop(), child.getRight(), child.getBottom(), dp(24), dp(24), paint);
+                }
+            }
+            super.dispatchDraw(canvas);
+        }
+    }
+
+    /** safegram: 24dp from the visible edge, which is 8dp inside the container (the shadow's room). */
+    private int md3Side() {
+        return md3 && !topAnimationIsNew && progressViewStyle == ALERT_TYPE_MESSAGE ? 32 : 24;
+    }
+
+    /** safegram: the content ends with list rows, which have room of their own above the buttons. */
+    private boolean md3EndsWithRows() {
+        if (customView == null) {
+            return items != null;
+        }
+        final View last = customView instanceof LinearLayout && ((LinearLayout) customView).getChildCount() > 0 ? ((LinearLayout) customView).getChildAt(((LinearLayout) customView).getChildCount() - 1) : null;
+        return last instanceof FrameLayout && last.isClickable();
+    }
     private Rect backgroundPaddings;
 
     private float blurOpacity;
@@ -310,7 +427,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             this.resourcesProvider = resourcesProvider;
 
             ThemeBind.selectorBackground(this, Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 2), null, ThemeBind.of(Theme.key_dialogButtonSelector), resourcesProvider);
-            setPadding(dp(23), 0, dp(23), 0);
+            setPadding(dp(24), 0, dp(24), 0);
 
             imageView = new ImageView(context);
             imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -374,7 +491,16 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             && (!LiteMode.isBlurSupported() || LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR))) && isDark;
 
         backgroundPaddings = new Rect();
-        if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {
+        md3 = org.telegram.messenger.mod.ModTheme.isMd3() && progressStyle != ALERT_TYPE_SPINNER;
+        md3Colors = md3 && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider); // the photo viewer and calls keep their own dark colors
+        if (md3) {
+            // safegram: MD3 dialog — flat surfaceContainerHigh card with 28dp corners, no glass blur
+            blurredNativeBackground = false;
+            blurredBackground = false;
+            if (md3Colors) backgroundColor = org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh();
+            shadowDrawable = Theme.createRoundRectDrawable(dp(28), 0xFFFFFFFF);
+            shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
+        } else if (progressStyle != ALERT_TYPE_SPINNER || blurredBackground) {
             shadowDrawable = context.getResources().getDrawable(R.drawable.popup_fixed_alert4).mutate();
             blurOpacity = progressStyle == ALERT_TYPE_SPINNER ? 0.55f : (isDark ? 0.80f : 0.985f);
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
@@ -447,7 +573,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 int width = MeasureSpec.getSize(widthMeasureSpec);
                 int height = MeasureSpec.getSize(heightMeasureSpec);
 
-                if (customWidth > 0) {
+                if (customWidth > 0 && !md3) {
                     width = customWidth + backgroundPaddings.left + backgroundPaddings.right;
                 }
 
@@ -553,7 +679,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     }
                 }
 
-                setMeasuredDimension(width, maxContentHeight - availableHeight + getPaddingTop() + getPaddingBottom() - (topAnimationIsNew ? dp(8) : 0));
+                setMeasuredDimension(width, maxContentHeight - availableHeight + getPaddingTop() + getPaddingBottom() - (topAnimationIsNew && !md3 ? dp(8) : 0));
                 inLayout = false;
 
                 if (lastScreenWidth != AndroidUtilities.displaySize.x) {
@@ -571,7 +697,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                             maxWidth = dp(356);
                         }
 
-                        final int dialogWidth = Math.min(maxWidth, calculatedWidth) + backgroundPaddings.left + backgroundPaddings.right;
+                        final int dialogWidth = md3 ? getDialogWidth() : Math.min(maxWidth, calculatedWidth) + backgroundPaddings.left + backgroundPaddings.right;
                         if (needStarsBalance) {
                             // the window is fullscreen here: resize the dialog inside it instead of the window
                             final ViewGroup.LayoutParams lp = getLayoutParams();
@@ -724,6 +850,9 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     private boolean needStarsBalance;
 
     private int getDialogWidth() {
+        if (md3) { // safegram: 12dp from the screen's edges, 8dp of it inside the container
+            return Math.min(dp(496), AndroidUtilities.displaySize.x - dp(8) - additioanalHorizontalPadding * 2);
+        }
         final int calculatedWidth = AndroidUtilities.displaySize.x - dp(48) - additioanalHorizontalPadding * 2;
         int maxWidth;
         if (AndroidUtilities.isTablet()) {
@@ -853,7 +982,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 containerView.setPadding(0, 0, 0, 0);
                 containerView.setBackground(shadowDrawable);
 
-                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(20)));
+                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(md3 ? 28 : 20)));
                 containerView.setClipToOutline(true);
 
                 drawBackground = false;
@@ -876,7 +1005,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             }
             AndroidUtilities.removeFromParent(containerView);
             AndroidUtilities.removeFromParent(starsBalanceCloud);
-            fullscreenContainerView.addView(containerView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+            fullscreenContainerView.addView(containerView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, md3 ? Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL : Gravity.CENTER, 0, 0, 0, md3 ? 4 : 0));
             fullscreenContainerView.addView(starsBalanceCloud, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 48, 0, 0));
             rootView = fullscreenContainerView;
         }
@@ -885,7 +1014,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
                 lp.gravity = Gravity.FILL;
                 setContentView(rootView, lp);
-            } else if (customWidth > 0) {
+            } else if (customWidth > 0 && !md3) {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.gravity = Gravity.CENTER;
                 setContentView(rootView, lp);
@@ -951,17 +1080,32 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         if (title != null) {
             titleContainer = new FrameLayout(getContext());
-            containerView.addView(titleContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : 0, 24, 0, 24, 0));
+            containerView.addView(titleContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : 0, md3Side(), 0, md3Side(), 0));
 
             titleTextView = new SpoilersTextView(getContext(), false);
             NotificationCenter.listenEmojiLoading(titleTextView);
             titleTextView.cacheType = AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW;
             titleTextView.setText(title);
             titleTextView.setTextColor(lastTitleTextColor = getThemedColor(Theme.key_dialogTextBlack)); // re-applied in updateThemeColors unless customTextColor
-            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, md3 ? 22 : 20);
             titleTextView.setTypeface(AndroidUtilities.bold());
             titleTextView.setGravity((topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-            titleContainer.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, 19, 0, topAnimationIsNew ? 4 : (subtitle != null ? 2 : (items != null ? 14 : 10))));
+            titleContainer.addView(titleTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 0, md3 && !topAnimationIsNew ? 24 : 19, 0, topAnimationIsNew ? 4 : (subtitle != null ? 2 : (md3 ? 16 : (items != null ? 14 : 10))))); // safegram: MD3 24dp top, 16dp to the content
+        }
+
+        if (md3Centered() && title != null) {
+            // safegram: headline centered, 16dp under the icon when there is one
+            ((LinearLayout.LayoutParams) titleContainer.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
+            ((LinearLayout.LayoutParams) titleContainer.getLayoutParams()).leftMargin = dp(24); // the measured width leaves 24dp on each side
+            ((LinearLayout.LayoutParams) titleContainer.getLayoutParams()).rightMargin = dp(24);
+            // full width, so the centering does not depend on how the container places a narrow child
+            titleContainer.getLayoutParams().width = LayoutHelper.MATCH_PARENT;
+            titleTextView.getLayoutParams().width = LayoutHelper.MATCH_PARENT;
+            if (topDrawable != null) {
+                ((LinearLayout.LayoutParams) titleContainer.getLayoutParams()).topMargin = -dp(8);
+                ((FrameLayout.LayoutParams) titleTextView.getLayoutParams()).topMargin = 0;
+            }
+            titleTextView.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
         }
 
         if (secondTitle != null && title != null) {
@@ -978,8 +1122,8 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             subtitleTextView.setText(subtitle);
             ThemeBind.textColor(subtitleTextView, Theme.key_dialogIcon, themedColors);
             subtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            subtitleTextView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-            containerView.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 24, 0, 24, items != null ? 14 : 10));
+            subtitleTextView.setGravity((md3Centered() ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
+            containerView.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, md3Centered() ? 24 : md3Side(), 0, md3Centered() ? 24 : md3Side(), items != null ? 14 : 10));
         }
 
         if (progressViewStyle == ALERT_TYPE_MESSAGE) {
@@ -1011,6 +1155,9 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
             scrollContainer = new LinearLayout(getContext());
             scrollContainer.setOrientation(LinearLayout.VERTICAL);
+            if (md3 && !topAnimationIsNew) {
+                scrollContainer.setPadding(dp(8), 0, dp(8), 0);
+            }
             contentScrollView.addView(scrollContainer, new ScrollView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
@@ -1018,13 +1165,16 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         NotificationCenter.listenEmojiLoading(messageTextView);
         messageTextView.setTextColor(lastMessageTextColor = getThemedColor(topAnimationIsNew ? Theme.key_windowBackgroundWhiteGrayText : Theme.key_dialogTextBlack)); // re-applied in updateThemeColors unless customTextColor
         messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        if (md3Colors && !topAnimationIsNew) {
+            messageTextView.setTextColor(lastMessageTextColor = org.telegram.messenger.mod.Md3Palette.onSurfaceVariant());
+        }
         messageTextView.setMovementMethod(new AndroidUtilities.LinkMovementMethodMy());
         ThemeBind.linkTextColor(messageTextView, Theme.key_dialogTextLink, themedColors);
         if (!messageTextViewClickable) {
             messageTextView.setClickable(false);
             messageTextView.setEnabled(false);
         }
-        messageTextView.setGravity((topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
+        messageTextView.setGravity((topAnimationIsNew || md3CenteredMessage() ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         if (progressViewStyle == ALERT_TYPE_LOADING) {
             containerView.addView(messageTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 24, title == null ? 19 : 0, 24, 20));
 
@@ -1060,7 +1210,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             if (aboveMessageView != null) {
                 scrollContainer.addView(aboveMessageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 22, 4, 22, 12));
             }
-            scrollContainer.addView(messageTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (topAnimationIsNew ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 24, 0, 24, customView != null || items != null ? customViewOffset : 0));
+            scrollContainer.addView(messageTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (topAnimationIsNew || md3CenteredMessage() ? Gravity.CENTER_HORIZONTAL : LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, 24, 0, 24, customView != null || items != null ? customViewOffset : 0));
             if (bottomView != null) {
                 scrollContainer.addView(bottomView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 22, 12, 22, 0));
             }
@@ -1081,7 +1231,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 cell.setTextAndIcon(items[a], itemIcons != null ? itemIcons[a] : 0);
                 cell.setTag(a);
                 itemViews.add(cell);
-                scrollContainer.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
+                scrollContainer.addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, md3 ? 56 : 50)); // safegram: MD3 list row
                 cell.setOnClickListener(v -> {
                     if (onClickListener != null) {
                         onClickListener.onClick(AlertDialog.this, (Integer) v.getTag());
@@ -1098,7 +1248,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             scrollContainer.addView(customView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, customViewHeight));
         }
         if (hasButtons) {
-            if (!verticalButtons) {
+            final boolean md3Column = md3 && verticalButtons;
+            if (md3) {
+                verticalButtons = false; // Md3Buttons places them
+            } else if (!verticalButtons) {
                 int buttonsWidth = 0;
                 TextPaint paint = new TextPaint();
                 paint.setTextSize(dp(16));
@@ -1129,7 +1282,9 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     }
                 }
             }
-            if (verticalButtons) {
+            if (md3) {
+                buttonsLayout = new Md3Buttons(getContext(), md3Column);
+            } else if (verticalButtons) {
                 LinearLayout linearLayout = new LinearLayout(getContext());
                 linearLayout.setOrientation(LinearLayout.VERTICAL);
                 buttonsLayout = linearLayout;
@@ -1265,15 +1420,19 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     }
                 };
             }
-            if (bottomView != null) {
+            if (md3) {
+                // safegram: 16dp from the card's edges
+                final boolean text = customView == null && items == null && !TextUtils.isEmpty(message);
+                buttonsLayout.setPadding(dp(24), dp(md3EndsWithRows() ? 8 : text && bottomView == null ? 4 : 16), dp(24), dp(24));
+            } else if (bottomView != null) {
                 buttonsLayout.setPadding(dp(16), 0, dp(16), dp(4));
                 buttonsLayout.setTranslationY(-dp(6));
             } else {
                 buttonsLayout.setPadding(dp(8), dp(8), dp(8), dp(8));
             }
             containerView.addView(buttonsLayout, LayoutHelper.createLinear(
-                LayoutHelper.MATCH_PARENT, buttonsInTwoRows ? 96 : 52));
-            if (topAnimationIsNew) {
+                LayoutHelper.MATCH_PARENT, md3 ? LayoutHelper.WRAP_CONTENT : buttonsInTwoRows ? 96 : 52));
+            if (topAnimationIsNew && !md3) {
                 buttonsLayout.setTranslationY(-dp(8));
             }
 
@@ -1288,7 +1447,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     @Override
                     public void setTextColor(int color) {
                         super.setTextColor(color);
-                        setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), color));
                     }
                 };
                 textView.setMinWidth(dp(64));
@@ -1298,7 +1457,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 textView.setGravity(Gravity.CENTER);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setText(positiveButtonText);
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), getThemedColor(dialogButtonColorKey)));
                 textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
                     buttonsLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
@@ -1327,19 +1486,19 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     @Override
                     public void setTextColor(int color) {
                         super.setTextColor(color);
-                        setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), color));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(Dialog.BUTTON_NEGATIVE);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-                ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
+                ThemeBind.textColor(textView, md3 && dialogButtonColorKey == Theme.key_dialogButton ? Theme.key_dialogTextBlack : dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(negativeButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), getThemedColor(dialogButtonColorKey)));
                 textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
                     buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
@@ -1368,19 +1527,19 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     @Override
                     public void setTextColor(int color) {
                         super.setTextColor(color);
-                        setBackground(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), color));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(Dialog.BUTTON_NEUTRAL);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-                ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
+                ThemeBind.textColor(textView, md3 && dialogButtonColorKey == Theme.key_dialogButton ? Theme.key_dialogTextBlack : dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(neutralButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), getThemedColor(dialogButtonColorKey)));
                 textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
                     buttonsLayout.addView(textView, 1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
@@ -1409,19 +1568,19 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                     @Override
                     public void setTextColor(int color) {
                         super.setTextColor(color);
-                        setBackgroundDrawable(Theme.getRoundRectSelectorDrawable(dp(20), color));
+                        setBackgroundDrawable(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), color));
                     }
                 };
                 textView.setMinWidth(dp(64));
                 textView.setTag(AlertDialog.BUTTON_NEGATIVE_2);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-                ThemeBind.textColor(textView, dialogButtonColorKey, themedColors);
+                ThemeBind.textColor(textView, md3 && dialogButtonColorKey == Theme.key_dialogButton ? Theme.key_dialogTextBlack : dialogButtonColorKey, themedColors);
                 textView.setGravity(Gravity.CENTER);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setText(negative2ButtonText.toString());
-                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(20), getThemedColor(dialogButtonColorKey)));
+                textView.setBackground(Theme.getRoundRectSelectorDrawable(dp(md3 ? 24 : 20), getThemedColor(dialogButtonColorKey)));
                 textView.setPadding(dp(12), 0, dp(12), 0);
                 if (verticalButtons) {
                     buttonsLayout.addView(textView, 0, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, Gravity.FILL_HORIZONTAL));
@@ -1472,6 +1631,10 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
             lastScreenWidth = AndroidUtilities.displaySize.x;
             params.width = getDialogWidth();
+            if (md3) { // safegram: dialogs come up at the bottom, by the thumb
+                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                params.y = dp(4);
+            }
         }
         if (setContent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // the dialog animates its content and the dim itself, see startEnterAnimation
@@ -1896,8 +2059,12 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         AndroidUtilities.cancelRunOnUIThread(exitTimeout);
         cancelWindowAnimation();
         if (!fromExit) {
-            containerView.setScaleX(WINDOW_ANIMATION_SCALE);
-            containerView.setScaleY(WINDOW_ANIMATION_SCALE);
+            if (md3) {
+                containerView.setTranslationY(dp(72));
+            } else {
+                containerView.setScaleX(WINDOW_ANIMATION_SCALE);
+                containerView.setScaleY(WINDOW_ANIMATION_SCALE);
+            }
             windowContentView.setAlpha(0f);
         }
         windowAnimator = createWindowAnimator(1f, 1f);
@@ -1963,8 +2130,14 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         final ObjectAnimator scaleY = ObjectAnimator.ofFloat(containerView, View.SCALE_Y, containerView.getScaleY(), scale);
         scaleX.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(scaleInterpolator);
         scaleY.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(scaleInterpolator);
-        animators.add(scaleX);
-        animators.add(scaleY);
+        if (md3) { // safegram: slides from the bottom instead of growing
+            final ObjectAnimator slide = ObjectAnimator.ofFloat(containerView, View.TRANSLATION_Y, containerView.getTranslationY(), scale < 1f ? dp(72) : 0);
+            slide.setDuration(WINDOW_ANIMATION_SCALE_DURATION).setInterpolator(scaleInterpolator);
+            animators.add(slide);
+        } else {
+            animators.add(scaleX);
+            animators.add(scaleY);
+        }
         final ObjectAnimator alphaAnimator = ObjectAnimator.ofFloat(windowContentView, View.ALPHA, windowContentView.getAlpha(), alpha);
         alphaAnimator.setDuration(WINDOW_ANIMATION_ALPHA_DURATION).setInterpolator(alphaInterpolator);
         animators.add(alphaAnimator);
@@ -2353,6 +2526,11 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
 
         public Builder setTopAnimation(int resId, int backgroundColor) {
             return setTopAnimation(resId, 94, true, backgroundColor);
+        }
+
+        public Builder setTopHeight(int valueDp) { // safegram
+            alertDialog.setTopHeight(valueDp);
+            return this;
         }
 
         public Builder setTopImage(Drawable drawable, int backgroundColor) {

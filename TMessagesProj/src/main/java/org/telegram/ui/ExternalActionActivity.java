@@ -77,7 +77,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         setTheme(R.style.Theme_TMessages);
         getWindow().setBackgroundDrawable(new ActivityWindowEmptyBackgroundDrawable());
-        if (!SharedConfig.passcodeHash.isEmpty() && !SharedConfig.allowScreenCapture) {
+        if (!AndroidUtilities.allowScreenCapture()) {
             try {
                 getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
                 AndroidUtilities.logFlagSecure();
@@ -88,7 +88,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
 
         super.onCreate(savedInstanceState);
 
-        if (!SharedConfig.passcodeHash.isEmpty() && SharedConfig.appLocked) {
+        if (org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount) && SharedConfig.appLocked) {
             SharedConfig.lastPauseTime = (int) (SystemClock.elapsedRealtime() / 1000);
         }
 
@@ -198,7 +198,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
             layersActionBarLayout.removeAllFragments();
         }
 
-        handleIntent(getIntent(), false, savedInstanceState != null, false, UserConfig.selectedAccount, 0);
+        handleIntent(getIntent(), false, savedInstanceState != null, false, org.telegram.messenger.mod.AccountLock.shownAccount(UserConfig.selectedAccount), 0); // safegram
         needLayout();
     }
 
@@ -291,7 +291,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
                     builder.show();
 
                     return true;
-                } else if (activatedAccountsCount >= 2) {
+                } else if (org.telegram.messenger.mod.AccountLock.openAccountCount() >= 2) { // safegram: choose among accounts open without a password
                     AlertDialog alertDialog = AlertsCreator.createAccountSelectDialog(this, account -> {
                         if (account != intentAccount) {
                             switchToAccount(account);
@@ -430,7 +430,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        handleIntent(intent, true, false, false, UserConfig.selectedAccount, 0);
+        handleIntent(intent, true, false, false, org.telegram.messenger.mod.AccountLock.shownAccount(UserConfig.selectedAccount), 0); // safegram
     }
 
     private void onFinish() {
@@ -553,7 +553,7 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
             AndroidUtilities.cancelRunOnUIThread(lockRunnable);
             lockRunnable = null;
         }
-        if (!SharedConfig.passcodeHash.isEmpty()) {
+        if (org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount)) {
             SharedConfig.lastPauseTime = (int) (SystemClock.elapsedRealtime() / 1000);
             lockRunnable = new Runnable() {
                 @Override

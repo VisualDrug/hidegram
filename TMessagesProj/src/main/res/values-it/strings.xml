@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">Italiano</string>
     <string name="English">Inglese</string>
     <string name="LanguageNameInEnglish">Italian</string>
@@ -1537,4 +1537,15 @@
     <string name="RemindDayAt">\'Ricorda il\' d MMM \'alle\' HH:mm</string>
     <string name="RemindDayYearAt">\'Ricorda il\' d MMM yyyy \'alle\' HH:mm</string>
     <string name="BotsMenuTitle">Menu</string>
+    <string name="StartMessaging">Inizia a chattare</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">Un client Telegram non ufficiale\nche mette la privacy al primo posto.</string>
+    <string name="HidegramIntro2Title">Una password per account</string>
+    <string name="HidegramIntro2Text">Un account con password si apre solo con quella. Puoi anche nasconderlo del tutto dall\'elenco.</string>
+    <string name="HidegramIntro3Title">Password di emergenza</string>
+    <string name="HidegramIntro3Text">Sembra un normale sblocco, ma esce da tutti gli account con password e cancella la cache dei media.</string>
+    <string name="HidegramIntro4Title">Modalità fantasma</string>
+    <string name="HidegramIntro4Text">Leggi senza inviare conferme di lettura e non mostrare quando sei online o stai scrivendo.</string>
+    <string name="HidegramIntro5Title">Niente pubblicità</string>
+    <string name="HidegramIntro5Text">I messaggi sponsorizzati sono nascosti. Dalle foto inviate come file vengono rimossi posizione e dati della fotocamera.</string>
 </resources>

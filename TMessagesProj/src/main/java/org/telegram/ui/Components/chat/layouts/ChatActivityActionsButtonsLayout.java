@@ -88,14 +88,26 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
         forwardButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         forwardButton.setPadding(AndroidUtilities.dp(21), 0, AndroidUtilities.dp(21), 0);
         forwardButton.setCompoundDrawablePadding(AndroidUtilities.dp(6));
-        ThemeBind.textColor(forwardButton, Theme.key_glass_defaultText, resourcesProvider);
+        if (!org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            ThemeBind.textColor(forwardButton, Theme.key_glass_defaultText, resourcesProvider);
+        }
         forwardButton.setTypeface(AndroidUtilities.bold());
         Drawable image = getContext().getResources().getDrawable(iconRes).mutate();
-        ThemeBind.drawableColorFilter(this, image, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        if (!org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            ThemeBind.drawableColorFilter(this, image, Theme.key_glass_defaultIcon, resourcesProvider, PorterDuff.Mode.MULTIPLY);
+        }
         forwardButton.setCompoundDrawablesWithIntrinsicBounds(iconLeft ? image : null, null, iconLeft ? null : image, null);
 
         button.textView = forwardButton;
-        button.button.addView(forwardButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) { // safegram: MD3 tonal button, the label and its icon together in the middle
+            // the tonal fill takes the whole button, not only the label
+            button.md3Fill = new android.widget.FrameLayout(getContext());
+            button.md3Fill.addView(forwardButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+            button.button.addView(button.md3Fill, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.CENTER, 8, 0, 8, 0));
+            button.updateMd3Colors();
+        } else {
+            button.button.addView(forwardButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        }
         /*if (getDialogId() == UserObject.VERIFY) {
             forwardButton.setVisibility(View.GONE);
         }*/
@@ -128,6 +140,8 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
     public void updateColors() {
         replyButton.button.updateColors();
         forwardButton.button.updateColors();
+        replyButton.updateMd3Colors();
+        forwardButton.updateMd3Colors();
     }
 
     @Override
@@ -166,6 +180,21 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
     private class ButtonHolder implements FactorAnimator.Target {
         public ChatActivityBlurredRoundButton button;
         public TextView textView;
+        public android.widget.FrameLayout md3Fill;
+
+        void updateMd3Colors() {
+            if (md3Fill == null) {
+                return;
+            }
+            final int color = org.telegram.messenger.mod.Md3Palette.onSecondaryContainer();
+            md3Fill.setBackground(Theme.createRoundRectDrawable(dp(20), org.telegram.messenger.mod.Md3Palette.secondaryContainer()));
+            textView.setTextColor(color);
+            for (Drawable icon : textView.getCompoundDrawables()) {
+                if (icon != null) {
+                    icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+                }
+            }
+        }
 
         public BoolAnimator visibilityAnimator = new BoolAnimator(0, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320, true);
         public BoolAnimator enabledAnimator = new BoolAnimator(1, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320, true);

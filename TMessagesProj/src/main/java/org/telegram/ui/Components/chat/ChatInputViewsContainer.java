@@ -64,6 +64,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         };
     }
 
+    private org.telegram.ui.Components.ChatActivityEnterView md3Composer;
+
+    /** safegram: the pill stops short of the composer's round send / mic button. */
+    public void setMd3Composer(org.telegram.ui.Components.ChatActivityEnterView composer) {
+        md3Composer = composer;
+        composer.setMd3RoundMic();
+    }
+
     public View getFadeView() {
         return fadeView;
     }
@@ -278,7 +286,8 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.set(
             Math.round(inputBubbleOffsetLeft),
             0,
-            getMeasuredWidth() - Math.round(inputBubbleOffsetRight),
+            getMeasuredWidth() - Math.round(inputBubbleOffsetRight)
+                    - (md3Composer != null && md3Composer.isMd3RoundMic() && md3Composer.getVisibility() == VISIBLE ? Math.round(dp(50) * md3Composer.getAlpha()) : 0),
             inputBubbleHeightRound
         );
         tmpRect.inset(0, -dp(7));

@@ -929,6 +929,10 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
     }
 
     private void segment(Bitmap bitmap, int orientation, Utilities.Callback<List<SubjectMock>> whenDone, Utilities.Callback<SegmentedObject> whenEmpty) {
+        if (org.telegram.messenger.mod.ModFeatures.aiDisabled()) { // safegram: ML Kit segmentation
+            whenDone.run(new ArrayList<>());
+            return;
+        }
         segmentingLoading = true;
         SubjectSegmenter segmenter = SubjectSegmentation.getClient(
             new SubjectSegmenterOptions.Builder()
@@ -965,7 +969,7 @@ public class StickerMakerView extends FrameLayout implements NotificationCenter.
             });
 
 
-        if (detectedEmoji == null) {
+        if (detectedEmoji == null && !org.telegram.messenger.mod.ModFeatures.aiDisabled() /* safegram: ML Kit labeling */) {
             ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
                 .process(inputImage)
                 .addOnSuccessListener(labels -> {

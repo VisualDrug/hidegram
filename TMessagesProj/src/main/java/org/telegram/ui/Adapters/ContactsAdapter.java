@@ -119,6 +119,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         if (sortType == SORT_TYPE_BY_TIME) {
             if (onlineContacts == null || force) {
                 onlineContacts = new ArrayList<>(ContactsController.getInstance(currentAccount).contacts);
+                onlineContacts.removeIf(c -> org.telegram.messenger.mod.ChatPrivacy.isHiddenByUser(currentAccount, c.user_id)); // safegram
                 long selfId = UserConfig.getInstance(currentAccount).clientUserId;
                 for (int a = 0, N = onlineContacts.size(); a < N; a++) {
                     if (onlineContacts.get(a).user_id == selfId) {
@@ -581,6 +582,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 break;
             case TEXT_CELL:
                 TextCell textCell = (TextCell) holder.itemView;
+                textCell.setMd3IconCircle(false);
                 if (needPhonebook || !isAdmin) {
                     textCell.setColors(Theme.key_windowBackgroundWhiteBlackText, Theme.key_windowBackgroundWhiteBlackText);
                 } else {
@@ -590,8 +592,10 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                     if (needPhonebook) {
                         if (position == 0) {
                             textCell.setTextAndValueAndColorfulIcon(getString(R.string.InviteFriends), "", false, R.drawable.settings_invite, 0xFF1CA5ED, 0xFF1488E1, false);
+                            textCell.setMd3IconTone();
                         } else if (position == 1) {
                             textCell.setTextAndValueAndColorfulIcon(getString(R.string.RecentCalls), "", false, R.drawable.settings_calls, 0xFF55CA47, 0xFF27B434, false);
+                            textCell.setMd3IconTone();
                         }
                     } else if (isAdmin) {
                         if (isChannel) {
@@ -602,8 +606,10 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                     } else {
                         if (position == 0) {
                             textCell.setTextAndValueAndColorfulIcon(getString(R.string.NewGroup), "", false, R.drawable.settings_group, 0xFF1CA5ED, 0xFF1488E1, false);
+                            textCell.setMd3IconTone();
                         } else if (position == 1) {
                             textCell.setTextAndValueAndColorfulIcon(getString(R.string.NewChannel), "", false, R.drawable.settings_channel, 0xFF55CA47, 0xFF27B434, false);
+                            textCell.setMd3IconTone();
                         }
                     }
                 } else {

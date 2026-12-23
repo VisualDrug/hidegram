@@ -65,6 +65,10 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
 
     public TextDetailCell(Context context, int horizPadding, Theme.ResourcesProvider resourcesProvider, boolean textMultiline, boolean valueMultiline) {
         super(context);
+        horizPadding = org.telegram.messenger.mod.ModTheme.side(horizPadding); // safegram
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            setPadding(0, dp(2), 0, dp(2)); // safegram: air inside the card's first and last row
+        }
         this.resourcesProvider = resourcesProvider;
         this.multiline = textMultiline || valueMultiline;
 
@@ -189,7 +193,7 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-            multiline ? heightMeasureSpec : MeasureSpec.makeMeasureSpec(dp(60) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
+            multiline ? heightMeasureSpec : MeasureSpec.makeMeasureSpec(dp(60) + getPaddingTop() + getPaddingBottom() + (needDivider ? 1 : 0), MeasureSpec.EXACTLY)
         );
     }
 
@@ -215,7 +219,7 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setImage(Drawable drawable, CharSequence imageContentDescription) {
-        ((MarginLayoutParams) valueTextView.getLayoutParams()).rightMargin = !LocaleController.isRTL && drawable != null ? dp(28 + 12 + 12 + 6) : dp(23);
+        ((MarginLayoutParams) valueTextView.getLayoutParams()).rightMargin = !LocaleController.isRTL && drawable != null ? dp(28 + 12 + 12 + 6) : dp(org.telegram.messenger.mod.ModTheme.side(23));
         imageView.setImageDrawable(drawable);
         imageView.setFocusable(drawable != null);
         imageView.setContentDescription(imageContentDescription);
@@ -226,7 +230,7 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
             ThemeBind.selectorBackground(imageView, Theme.createSimpleSelectorCircleDrawable(dp(48), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector, resourcesProvider)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             imageView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
-        int margin = dp(23) + (drawable == null ? 0 : dp(48));
+        int margin = dp(org.telegram.messenger.mod.ModTheme.side(23)) + (drawable == null ? 0 : dp(48));
         if (LocaleController.isRTL) {
             ((MarginLayoutParams) textView.getLayoutParams()).leftMargin = margin;
         } else {
@@ -273,9 +277,9 @@ public class TextDetailCell extends FrameLayout implements Theme.Colorable {
             Paint paint = resourcesProvider != null ? resourcesProvider.getPaint(Theme.key_paint_divider) : Theme.dividerPaint;
             if (paint == null) paint = Theme.dividerPaint;
             canvas.drawLine(
-                LocaleController.isRTL ? 0 : dp(20),
+                LocaleController.isRTL ? 0 : dp(org.telegram.messenger.mod.ModTheme.side(20)),
                 getMeasuredHeight() - 1,
-                getMeasuredWidth() - (LocaleController.isRTL ? dp(20) : 0),
+                getMeasuredWidth() - (LocaleController.isRTL ? dp(org.telegram.messenger.mod.ModTheme.side(20)) : 0),
                 getMeasuredHeight() - 1,
                 paint
             );

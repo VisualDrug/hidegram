@@ -313,7 +313,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         searchAdapterHelper = new SearchAdapterHelper(false) {
             @Override
             protected boolean filter(TLObject obj) {
-                return DialogsSearchAdapter.this.filter(obj);
+                // safegram: server results too: hidden chats, channels and bots in messenger mode, all but secret chats in private mode
+                return DialogsSearchAdapter.this.filter(obj) && !org.telegram.messenger.mod.ChatPrivacy.isHiddenObject(DialogsSearchAdapter.this.currentAccount, obj);
             }
         };
         searchAdapterHelper.setDelegate(new SearchAdapterHelper.SearchAdapterHelperDelegate() {
@@ -468,7 +469,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             TLRPC.Message message = res.messages.get(a);
                             long did = MessageObject.getDialogId(message);
                             int maxId = MessagesController.getInstance(currentAccount).deletedHistory.get(did);
-                            if (maxId != 0 && message.id <= maxId) {
+                            if (maxId != 0 && message.id <= maxId || org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, did)) {
                                 continue;
                             }
                             searchForumResultMessages.add(messageObjects.get(a));
@@ -642,6 +643,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                 if (foundDuplicate) {
                                     continue;
                                 }
+                            }
+                            if (org.telegram.messenger.mod.ChatPrivacy.isHiddenObject(currentAccount, msg)
+                                    || org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, msg.getDialogId())) {
+                                continue; // safegram: hidden and locked chats stay out of search
                             }
                             searchResultMessages.add(msg);
                             long dialog_id = MessageObject.getDialogId(message);
@@ -946,6 +951,13 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private void setRecentSearch(ArrayList<RecentSearchObject> arrayList, LongSparseArray<RecentSearchObject> hashMap) {
+        for (int i = arrayList.size() - 1; i >= 0; i--) {
+            RecentSearchObject o = arrayList.get(i);
+            if (org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, o.did)) { // safegram
+                arrayList.remove(i);
+                hashMap.remove(o.did);
+            }
+        }
         recentSearchObjects = arrayList;
         recentSearchObjectsById = hashMap;
         for (int a = 0; a < recentSearchObjects.size(); a++) {
@@ -1009,7 +1021,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             }
             searchWas = true;
             for (int i = 0; i < result.size(); ++i) {
-                if (!filter(result.get(i))) {
+                if (!filter(result.get(i)) || org.telegram.messenger.mod.ChatPrivacy.isHiddenObject(currentAccount, result.get(i))) {
                     result.remove(i);
                     i--;
                 }
@@ -1132,7 +1144,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(sponsoredReqId, true);
                 sponsoredReqId = 0;
             }
-            if (query == null || query.length() < 4 || UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled()) {
+            if (org.telegram.messenger.mod.ModConfig.isAdBlockEnabled() || query == null || query.length() < 4 || UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled()) {
                 sponsoredQuery = null;
             } else {
                 final TLRPC.TL_contacts_getSponsoredPeers req = new TLRPC.TL_contacts_getSponsoredPeers();
@@ -1664,6 +1676,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 };
                 ThemeBind.listSelectorColor(horizontalListView, Theme.key_listSelector);
                 horizontalListView.setTag(9);
+                if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: the first avatar on the 16dp keyline
+                    horizontalListView.setPadding(dp(5), 0, dp(5), 0);
+                    horizontalListView.setClipToPadding(false);
+                }
                 horizontalListView.setItemAnimator(null);
                 horizontalListView.setLayoutAnimation(null);
                 LinearLayoutManager layoutManager = new LinearLayoutManager(mContext) {

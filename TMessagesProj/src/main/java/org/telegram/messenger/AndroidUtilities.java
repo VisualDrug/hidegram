@@ -1990,7 +1990,59 @@ public class AndroidUtilities {
         if (pathString.endsWith(".attheme")) {
             return false;
         }
-        return pathString != null && pathString.toLowerCase().contains("/data/data/" + ApplicationLoader.applicationContext.getPackageName());
+        // safegram: downloaded media (files/Telegram) and the media cache are app-private now, so they live under
+        // /data/data too. Allowed: anything under files/Telegram, and in cache/ only files directly in it or in
+        // cache/sharing/ (no other subfolder such as WebView), never key or temp files. Keys of encrypted media
+        // live outside cache/ (FileLoader.getInternalCacheDir).
+        try {
+            String media = new File(ApplicationLoader.applicationContext.getFilesDir(), "Telegram").getCanonicalPath();
+            if (pathString.equals(media) || pathString.startsWith(media + "/")) {
+                return false;
+            }
+            File target = new File(pathString);
+            String name = target.getName().toLowerCase();
+            boolean secretName = name.endsWith(".key") || name.endsWith(".enc") || name.endsWith(".temp") || name.endsWith(".pt");
+            String parent = target.getParentFile() != null ? target.getParentFile().getCanonicalPath() : "";
+            File cacheDir = FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE);
+            String cache = cacheDir.getCanonicalPath();
+            String sharing = getSharingDirectory().getCanonicalPath();
+            String drafts = new File(cacheDir, "drafts").getCanonicalPath(); // story drafts, uploaded when published
+            String cleanCopies = new File(cacheDir, "tgmod_clean").getCanonicalPath(); // ExifStripper: tgmod_clean/<n>/<name>
+            File grandParent = target.getParentFile() != null ? target.getParentFile().getParentFile() : null;
+            boolean cleanCopy = grandParent != null && grandParent.getCanonicalPath().equals(cleanCopies);
+            File files = ApplicationLoader.getFilesDirFixed();
+            // round videos are recorded to files/cache; the user's wallpapers are uploaded from files/wallpaper
+            boolean ownMedia = parent.equals(new File(files, "cache").getCanonicalPath()) || parent.equals(new File(files, "wallpaper").getCanonicalPath());
+            if (pathString.equals(sharing) || !secretName && (ownMedia || parent.equals(cache) || parent.equals(sharing) || parent.equals(drafts) || cleanCopy)) {
+                return false;
+            }
+        } catch (Exception ignore) {
+        }
+        return isInAppDataDir(pathString);
+    }
+
+    /** The app's own data dir under any of its names: /data/data, /data/user/N, /data/user_de/N, adopted storage. */
+    private static boolean isInAppDataDir(String path) {
+        Context context = ApplicationLoader.applicationContext;
+        String packageName = context.getPackageName();
+        if (isInternalPath(path, packageName, context.getApplicationInfo().dataDir)) {
+            return true;
+        }
+        try {
+            return isInternalPath(path, packageName, new File(context.getApplicationInfo().dataDir).getCanonicalPath());
+        } catch (Exception e) {
+            return true; // cannot tell: treat as internal
+        }
+    }
+
+    static boolean isInternalPath(String path, String packageName, String dataDir) {
+        if (path == null) {
+            return false;
+        }
+        if (dataDir != null && (path.equals(dataDir) || path.startsWith(dataDir + "/"))) {
+            return true;
+        }
+        return path.matches("(?i)(/mnt/expand/[^/]+|/data)/(data|user/\\d+|user_de/\\d+)/" + Pattern.quote(packageName) + "(/.*)?");
     }
 
     @SuppressLint("WrongConstant")
@@ -2762,6 +2814,15 @@ public class AndroidUtilities {
     }
 
     public static File getCacheDir() {
+        // safegram: media cache (decrypted secret chat media too) stays in app-private storage
+        try {
+            File internal = ApplicationLoader.applicationContext.getCacheDir();
+            if (internal != null && (internal.exists() || internal.mkdirs())) {
+                return internal;
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
         String state = null;
         try {
             state = Environment.getExternalStorageState();
@@ -2978,44 +3039,13 @@ public class AndroidUtilities {
         return ((long) (value * 1000000)) / 1000000.0;
     }
 
+    /**
+     * safegram: a key that tells one map preview from another, not a URL. Previews are loaded through Telegram
+     * (WebFile.createWithGeoPoint); no request with the coordinates can go to Yandex or Google.
+     */
     public static String formapMapUrl(int account, double lat, double lon, int width, int height, boolean marker, int zoom, int provider) {
         int scale = Math.min(2, (int) Math.ceil(AndroidUtilities.density));
-        if (provider == -1) {
-            provider = MessagesController.getInstance(account).mapProvider;
-        }
-        if (provider == 1 || provider == 3) {
-            String lang = null;
-            String[] availableLangs = new String[]{"ru_RU", "tr_TR"};
-            LocaleController.LocaleInfo localeInfo = LocaleController.getInstance().getCurrentLocaleInfo();
-            for (int a = 0; a < availableLangs.length; a++) {
-                if (availableLangs[a].toLowerCase().contains(localeInfo.shortName)) {
-                    lang = availableLangs[a];
-                }
-            }
-            if (lang == null) {
-                lang = "en_US";
-            }
-            if (marker) {
-                return String.format(Locale.US, "https://static-maps.yandex.ru/1.x/?ll=%.6f,%.6f&z=%d&size=%d,%d&l=map&scale=%d&pt=%.6f,%.6f,vkbkm&lang=%s", lon, lat, zoom, width * scale, height * scale, scale, lon, lat, lang);
-            } else {
-                return String.format(Locale.US, "https://static-maps.yandex.ru/1.x/?ll=%.6f,%.6f&z=%d&size=%d,%d&l=map&scale=%d&lang=%s", lon, lat, zoom, width * scale, height * scale, scale, lang);
-            }
-        } else {
-            String k = MessagesController.getInstance(account).mapKey;
-            if (!TextUtils.isEmpty(k)) {
-                if (marker) {
-                    return String.format(Locale.US, "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=%d&size=%dx%d&maptype=roadmap&scale=%d&markers=color:red%%7Csize:mid%%7C%.6f,%.6f&sensor=false&key=%s", lat, lon, zoom, width, height, scale, lat, lon, k);
-                } else {
-                    return String.format(Locale.US, "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=%d&size=%dx%d&maptype=roadmap&scale=%d&key=%s", lat, lon, zoom, width, height, scale, k);
-                }
-            } else {
-                if (marker) {
-                    return String.format(Locale.US, "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=%d&size=%dx%d&maptype=roadmap&scale=%d&markers=color:red%%7Csize:mid%%7C%.6f,%.6f&sensor=false", lat, lon, zoom, width, height, scale, lat, lon);
-                } else {
-                    return String.format(Locale.US, "https://maps.googleapis.com/maps/api/staticmap?center=%.6f,%.6f&zoom=%d&size=%dx%d&maptype=roadmap&scale=%d", lat, lon, zoom, width, height, scale);
-                }
-            }
-        }
+        return String.format(Locale.US, "telegram-map:%.6f,%.6f,%d,%dx%d,%d,%b", lat, lon, zoom, width, height, scale, marker);
     }
 
     public static int getAccountInProduction() {
@@ -3580,10 +3610,10 @@ public class AndroidUtilities {
             ForegroundDetector.getInstance().resetBackgroundVar();
         }
         int uptime = (int) (SystemClock.elapsedRealtime() / 1000);
-        if (BuildVars.LOGS_ENABLED && reset && SharedConfig.passcodeHash.length() > 0) {
+        if (BuildVars.LOGS_ENABLED && reset && org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount)) {
             FileLog.d("wasInBackground = " + wasInBackground + " appLocked = " + SharedConfig.appLocked + " autoLockIn = " + SharedConfig.autoLockIn + " lastPauseTime = " + SharedConfig.lastPauseTime + " uptime = " + uptime);
         }
-        return SharedConfig.passcodeHash.length() > 0 && wasInBackground &&
+        return org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount) && wasInBackground && // hidegram: the opened account's own password
                 (SharedConfig.appLocked ||
                         SharedConfig.autoLockIn != 0 && SharedConfig.lastPauseTime != 0 && !SharedConfig.appLocked && (SharedConfig.lastPauseTime + SharedConfig.autoLockIn) <= uptime ||
                         uptime + 5 < SharedConfig.lastPauseTime);
@@ -4340,7 +4370,7 @@ public class AndroidUtilities {
                         }
                     }
                     if (Build.VERSION.SDK_INT >= 24) {
-                        intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), realMimeType != null ? realMimeType : "text/plain");
+                        intent.setDataAndType(viewUri(activity, f, message.getDocumentName()), realMimeType != null ? realMimeType : "text/plain");
                     } else {
                         intent.setDataAndType(Uri.fromFile(f), realMimeType != null ? realMimeType : "text/plain");
                     }
@@ -4349,7 +4379,7 @@ public class AndroidUtilities {
                             activity.startActivityForResult(intent, 500);
                         } catch (Exception e) {
                             if (Build.VERSION.SDK_INT >= 24) {
-                                intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), "text/plain");
+                                intent.setDataAndType(viewUri(activity, f, message.getDocumentName()), "text/plain");
                             } else {
                                 intent.setDataAndType(Uri.fromFile(f), "text/plain");
                             }
@@ -4381,6 +4411,18 @@ public class AndroidUtilities {
     }
 
     public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
+        return openForView(f, fileName, null, mimeType, activity, resourcesProvider, restrict);
+    }
+
+    /** safegram: the file is shared through FileProvider; the viewer shows displayName (the name from the message), not the cache name. */
+    private static Uri viewUri(Activity activity, File f, String displayName) {
+        String authority = ApplicationLoader.getApplicationId() + ".provider";
+        return TextUtils.isEmpty(displayName)
+                ? FileProvider.getUriForFile(activity, authority, f)
+                : FileProvider.getUriForFile(activity, authority, f, displayName);
+    }
+
+    public static boolean openForView(File f, String fileName, String displayName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
             String realMimeType = null;
             Intent intent = new Intent(Intent.ACTION_VIEW);
@@ -4408,7 +4450,7 @@ public class AndroidUtilities {
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), realMimeType != null ? realMimeType : "text/plain");
+                intent.setDataAndType(viewUri(activity, f, displayName), realMimeType != null ? realMimeType : "text/plain");
             } else {
                 intent.setDataAndType(Uri.fromFile(f), realMimeType != null ? realMimeType : "text/plain");
             }
@@ -4417,7 +4459,7 @@ public class AndroidUtilities {
                     activity.startActivityForResult(intent, 500);
                 } catch (Exception e) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), "text/plain");
+                        intent.setDataAndType(viewUri(activity, f, displayName), "text/plain");
                     } else {
                         intent.setDataAndType(Uri.fromFile(f), "text/plain");
                     }
@@ -4440,7 +4482,7 @@ public class AndroidUtilities {
             f = FileLoader.getInstance(message.currentAccount).getPathToMessage(message.messageOwner);
         }
         String mimeType = message.type == MessageObject.TYPE_FILE || message.type == MessageObject.TYPE_TEXT ? message.getMimeType() : null;
-        return openForView(f, message.getFileName(), mimeType, activity, resourcesProvider, restrict);
+        return openForView(f, message.getFileName(), message.getDocument() != null ? message.getDocumentName() : null, mimeType, activity, resourcesProvider, restrict);
     }
 
     public static boolean openForView(TLRPC.Document document, boolean forceCache, Activity activity) {
@@ -5348,7 +5390,7 @@ public class AndroidUtilities {
     }
 
     public static boolean allowScreenCapture() {
-        return SharedConfig.passcodeHash.length() == 0 || SharedConfig.allowScreenCapture;
+        return !org.telegram.messenger.mod.AccountLock.hasLock(UserConfig.selectedAccount) || SharedConfig.allowScreenCapture;
     }
 
     public static File getSharingDirectory() {

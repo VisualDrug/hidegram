@@ -165,12 +165,16 @@ public class CheckBoxSquare extends View {
         rectF.set(bounce, bounce, AndroidUtilities.dp(18) - bounce, AndroidUtilities.dp(18) - bounce);
 
         drawBitmap.eraseColor(0);
-        drawCanvas.drawRoundRect(rectF, AndroidUtilities.dp(4), AndroidUtilities.dp(4), Theme.checkboxSquare_backgroundPaint);
+        final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider); // safegram: 2dp corners and outline
+        final int corner = AndroidUtilities.dp(md3 ? 2 : 4);
+        drawCanvas.drawRoundRect(rectF, corner, corner, Theme.checkboxSquare_backgroundPaint);
 
         if (checkProgress != 1) {
             float rad = Math.min(AndroidUtilities.dp(7), AndroidUtilities.dp(7) * checkProgress + bounce);
-            rectF.set(AndroidUtilities.dp(1.33f) + rad, AndroidUtilities.dp(1.33f) + rad, AndroidUtilities.dp(16.66f) - rad, AndroidUtilities.dp(16.66f) - rad);
-            drawCanvas.drawRoundRect(rectF, AndroidUtilities.dp(3), AndroidUtilities.dp(3), Theme.checkboxSquare_eraserPaint);
+            final float stroke = md3 ? 2f : 1.33f;
+            rectF.set(AndroidUtilities.dp(stroke) + rad, AndroidUtilities.dp(stroke) + rad, AndroidUtilities.dp(18 - stroke) - rad, AndroidUtilities.dp(18 - stroke) - rad);
+            final int inner = AndroidUtilities.dp(md3 ? 1 : 3);
+            drawCanvas.drawRoundRect(rectF, inner, inner, Theme.checkboxSquare_eraserPaint);
         }
 
         if (progress > 0.5f) {

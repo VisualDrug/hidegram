@@ -145,7 +145,10 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
 
     @Override
     public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
-        if (!isSectionItem(view)) return;
+        if (!isSectionItem(view)) {
+            if (parent.isMd3SectionText(view)) outRect.left = outRect.right = padding;
+            return;
+        }
         outRect.left = outRect.right = padding;
         final RecyclerView.ViewHolder holder = recyclerView.getChildViewHolder(view);
         final RecyclerView.Adapter adapter = recyclerView.getAdapter();

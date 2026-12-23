@@ -321,7 +321,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         }
 
         final String method = MessagesController.getInstance(currentAccount).config.translationsManualEnabled.get();
-        if ("alternative".equalsIgnoreCase(method)) {
+        if (false && "alternative".equalsIgnoreCase(method)) { // safegram: only Telegram's own messages.translateText
             translateAlt();
             return;
         }/* else if ("system".equalsIgnoreCase(method)) {
@@ -527,6 +527,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 
     public static void alternativeTranslate(String text, String fromLng, String toLng, Utilities.Callback2<String, Boolean> done) {
         if (done == null) return;
+        // safegram: never send message text to translate.googleapis.com; callers show "translation failed"
+        if (true) {
+            AndroidUtilities.runOnUIThread(() -> done.run(null, false));
+            return;
+        }
         if (fromLng == null) {
             LanguageDetector.detectLanguage(text, lng -> {
                 alternativeTranslate(text, lng, toLng, done);

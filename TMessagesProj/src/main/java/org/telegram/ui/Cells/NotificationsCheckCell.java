@@ -66,7 +66,8 @@ public class NotificationsCheckCell extends FrameLayout {
         this.resourcesProvider = resourcesProvider;
 
         setWillNotDraw(false);
-        currentHeight = height;
+        currentHeight = height = org.telegram.messenger.mod.ModTheme.twoLineRowDp(height); // safegram
+        padding = org.telegram.messenger.mod.ModTheme.side(padding); // safegram
 
         if (withImage) {
             imageView = new ImageView(context);
@@ -101,10 +102,11 @@ public class NotificationsCheckCell extends FrameLayout {
         multilineValueTextView.setLines(0);
         multilineValueTextView.setMaxLines(0);
         multilineValueTextView.setSingleLine(false);
+        org.telegram.messenger.mod.ModTheme.descriptionSpacing(multilineValueTextView);
         multilineValueTextView.setEllipsize(null);
         multilineValueTextView.setPadding(0, 0, 0, 0);
         multilineValueTextView.setVisibility(View.GONE);
-        addView(multilineValueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : (withImage ? 64 : padding), 38 - (withImage ? 2 : 0) + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? 64 : padding) : 80, 0));
+        addView(multilineValueTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 80 : (withImage ? 64 : padding), (org.telegram.messenger.mod.ModTheme.isMd3() ? 36 : 38) - (withImage ? 2 : 0) + (currentHeight - 70) / 2, LocaleController.isRTL ? (withImage ? 64 : padding) : 80, 0));
 
         checkBox = new Switch(context, resourcesProvider) {
             @Override
@@ -113,7 +115,7 @@ public class NotificationsCheckCell extends FrameLayout {
             }
         };
         checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite);
-        addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, 21, 0, 21, 0));
+        addView(checkBox, LayoutHelper.createFrame(37, 40, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.CENTER_VERTICAL, org.telegram.messenger.mod.ModTheme.side(21), 0, org.telegram.messenger.mod.ModTheme.side(21), 0));
         checkBox.setFocusable(false);
     }
 

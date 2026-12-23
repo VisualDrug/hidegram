@@ -434,6 +434,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
         listView.setVerticalScrollBarEnabled(false);
         listView.setFastScrollEnabled(RecyclerListView.FastScroll.LETTER_TYPE);
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: no scroller on a list that fits the screen
+            listView.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() ->
+                    listView.setFastScrollVisible(!searching && (listView.canScrollVertically(1) || listView.canScrollVertically(-1)))));
+        }
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setAdapter(listViewAdapter);
         listView.setClipToPadding(false);

@@ -808,7 +808,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
         contactsSuggestRow = rowCount++;
         contactsDetailRow = rowCount++;
         secretSectionRow = rowCount++;
-        secretMapRow = rowCount++;
+        secretMapRow = -1; // safegram: previews always go through Telegram, the choice did nothing
         secretWebpageRow = rowCount++;
         secretDetailRow = rowCount++;
         if (listAdapter != null && notify) {
@@ -1378,14 +1378,14 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
                         textCell2.setTextAndValueAndIcon(getString(R.string.Passkey), value, true, R.drawable.msg2_permissions, true);
                     } else if (position == passcodeRow) {
                         int icon;
-                        if (SharedConfig.passcodeHash.length() != 0) {
+                        if (org.telegram.messenger.mod.AccountLock.hasLock(currentAccount)) {
                             value = getString(R.string.PasswordOn);
                             icon = R.drawable.msg2_secret;
                         } else {
                             value = getString(R.string.PasswordOff);
                             icon = R.drawable.msg2_secret;
                         }
-                        textCell2.setTextAndValueAndIcon(getString(R.string.Passcode), value, true, icon, true);
+                        textCell2.setTextAndValueAndIcon("Account passwords", value, true, icon, true);
                     } else if (position == blockedRow) {
                         int totalCount = getMessagesController().totalBlockedCount;
                         if (totalCount == 0) {
@@ -1461,6 +1461,7 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
     public boolean isSupportEdgeToEdge() {
         return true;
     }
+
 
 
     /** theme editor: colors this page shows (former ThemeDescription keys) */

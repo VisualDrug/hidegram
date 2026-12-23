@@ -503,6 +503,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ValueAnimator contactsAlphaAnimator;
     private ViewPage[] viewPages;
     private ActionBarMenuItem passcodeItem;
+    private ActionBarMenuItem avatarItem; // safegram: own profile button in the header
+    private BackupImageView avatarItemImage;
     private ActionBarMenuItem downloadsItem;
     private DownloadProgressIcon downloadProgressIcon;
     private boolean downloadsItemVisible;
@@ -926,22 +928,18 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint) {
-            if (!SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null || !BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, resourceProvider)) {
-                canvas.drawRect(rectTmp, blurScrimPaint);
-                return;
+            // safegram: solid MD3 header: one surface color, no blur, no alpha, no change on scroll
+            int color = blurScrimPaint.getColor();
+            if (blurScrimPaint == actionBarDefaultPaint && !whiteActionBar) {
+                color = org.telegram.messenger.mod.Md3Palette.surface();
             }
-
-            final boolean isThemeLight = resourceProvider != null ? !resourceProvider.isDark() : !Theme.isCurrentThemeDark();
-            int blurAlpha = isThemeLight ? 216 : ChatActivity.ACTION_BAR_BLUR_ALPHA;
-            canvas.save();
-            canvas.translate(0, -y);
-            iBlur3SourceGlassFrosted.draw(canvas, rectTmp.left, rectTmp.top + y, rectTmp.right, rectTmp.bottom + y);
-            canvas.restore();
-
-            final int oldScrimAlpha = blurScrimPaint.getAlpha();
-            blurScrimPaint.setAlpha(blurAlpha);
+            final int oldColor = blurScrimPaint.getColor();
+            final int oldAlpha = blurScrimPaint.getAlpha();
+            blurScrimPaint.setColor(color);
+            blurScrimPaint.setAlpha(255);
             canvas.drawRect(rectTmp, blurScrimPaint);
-            blurScrimPaint.setAlpha(oldScrimAlpha);
+            blurScrimPaint.setColor(oldColor);
+            blurScrimPaint.setAlpha(oldAlpha);
         }
 
         @Override
@@ -1709,6 +1707,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             additionalClipBottom = dp(200);
         }
 
+        /** hidegram: the press highlight is the same rounded card as the open chat in DialogCell. */
+        @Override
+        public void setSelectorDrawableColor(int color) {
+            super.setSelectorDrawableColor(color);
+            if (selectorDrawable == null || !org.telegram.messenger.mod.ModTheme.isMd3()) {
+                return;
+            }
+            selectorDrawable.setCallback(null);
+            final int r = dp(16);
+            selectorDrawable = Theme.createSimpleSelectorRoundRectDrawable(r, r, r, r, 0, color, 0xff000000);
+            if (selectorDrawable instanceof android.graphics.drawable.LayerDrawable) {
+                final android.graphics.drawable.LayerDrawable layers = (android.graphics.drawable.LayerDrawable) selectorDrawable;
+                for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                    layers.setLayerInset(i, dp(8), dp(2), dp(8), dp(2));
+                }
+            }
+            selectorDrawable.setCallback(this);
+        }
+
         public void prepareSelectorForAnimation() {
             selectorPositionProgress = 0;
             animateFromSelectorPosition = lastDrawSelectorY;
@@ -2454,7 +2471,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             DialogCell dialogCell = (DialogCell) target.itemView;
             long dialogId = dialogCell.getDialogId();
             TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
-            if (dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId)) {
+            if (safegramSplitTabs() /* safegram: virtual tabs have no own pin order */ || dialog == null || !isDialogPinned(dialog) || DialogObject.isFolderDialogId(dialogId)) {
                 return false;
             }
             int fromIndex = source.getAdapterPosition();
@@ -3195,6 +3212,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             passcodeItem = menu.addItem(1, R.drawable.outline_header_lock_24);
             passcodeItem.setContentDescription(getString(R.string.AccDescrPasscodeLock));
 
+            if (hasMainTabs) {
+                // safegram: the own profile moved here from the bottom bar; hold to switch accounts
+                avatarItem = menu.addItem(12, new ColorDrawable(Color.TRANSPARENT));
+                avatarItem.setContentDescription(getString(R.string.MainTabsProfile));
+                avatarItemImage = new BackupImageView(context);
+                avatarItemImage.setRoundRadius(dp(16));
+                avatarItem.addView(avatarItemImage, LayoutHelper.createFrame(32, 32, Gravity.CENTER));
+                avatarItem.setOnClickListener(v -> {
+                    final Bundle profileArgs = new Bundle();
+                    profileArgs.putLong("user_id", getUserConfig().getClientUserId());
+                    profileArgs.putBoolean("my_profile", true);
+                    presentFragment(new ProfileActivity(profileArgs));
+                });
+                avatarItem.setOnLongClickListener(this::openAccountSelector);
+                updateAvatarItem();
+            }
+
             downloadsItem = menu.addItem(3, new ColorDrawable(Color.TRANSPARENT));
             downloadsItem.addView(downloadProgressIcon = new DownloadProgressIcon(currentAccount, context));
             downloadsItem.setContentDescription(getString(R.string.DownloadsTabs));
@@ -3444,8 +3478,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
                 SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
-                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // safegram: plain-text title instead of the Telegram wordmark image
                 actionBar.setTitle(ssb, statusDrawable);
+                if (!onlySelect && folderId == 0) {
+                    actionBar.post(() -> actionBar.setMd3Collapse(0)); // safegram: start expanded
+                }
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
             if (folderId == 0) {
@@ -3550,7 +3587,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
 
-                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = safegramTabFilters();
                     if (!tab.isDefault && (tab.id < 0 || tab.id >= dialogFilters.size())) {
                         return;
                     }
@@ -3601,18 +3638,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         return 0;
                     }
                     if (tabId == filterTabsView.getDefaultTabId()) {
+                        if (org.telegram.messenger.mod.ModFeatures.anyChatMode()) {
+                            return safegramVisibleUnreadCount(null); // safegram
+                        }
                         return getMessagesStorage().getMainUnreadCount();
                     }
-                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = safegramTabFilters();
                     if (tabId < 0 || tabId >= dialogFilters.size()) {
                         return 0;
                     }
-                    return getMessagesController().getDialogFilters().get(tabId).unreadCount;
+                    if (org.telegram.messenger.mod.ModFeatures.anyChatMode()) {
+                        return safegramVisibleUnreadCount(dialogFilters.get(tabId)); // safegram
+                    }
+                    return safegramTabFilters().get(tabId).unreadCount;
                 }
 
                 @Override
                 public boolean didSelectTab(FilterTabsView.TabView tabView, boolean selected) {
-                    if (initialDialogsType != DIALOGS_TYPE_DEFAULT) {
+                    if (initialDialogsType != DIALOGS_TYPE_DEFAULT || safegramSplitTabs() /* safegram: virtual tabs can't be edited */) {
                         return false;
                     }
                     if (actionBar.isActionModeShowed() || storiesOverscroll != 0) {
@@ -3628,7 +3671,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (tabView.getId() == filterTabsView.getDefaultTabId()) {
                         dialogFilter = null;
                     } else {
-                        ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                        ArrayList<MessagesController.DialogFilter> dialogFilters = safegramTabFilters();
                         final int index = tabView.getId();
                         if (dialogFilters != null && index >= 0 && index < dialogFilters.size()) {
                             dialogFilter = dialogFilters.get(tabView.getId());
@@ -3646,7 +3689,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(defaultTab ? getMessagesController().getDialogs(folderId) : getMessagesController().getAllDialogs());
                     MessagesController.DialogFilter filter = null;
                     if (dialogFilter != null) {
-                        filter = getMessagesController().getDialogFilters().get(tabView.getId());
+                        filter = safegramTabFilters().get(tabView.getId());
                         if (filter != null) {
                             for (int i = 0; i < dialogs.size(); i++) {
                                 if (!filter.includesDialog(getAccountInstance(), dialogs.get(i).id)) {
@@ -3730,7 +3773,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     return PixelFormat.TRANSPARENT;
                                 }
                             })
-                            .addIf(getMessagesController().getDialogFilters().size() > 1, R.drawable.tabs_reorder, LocaleController.getString(R.string.FilterReorder), () -> {
+                            .addIf(safegramTabFilters().size() > 1, R.drawable.tabs_reorder, LocaleController.getString(R.string.FilterReorder), () -> {
                                 filterTabsView.setIsEditing(true);
                                 showDoneItem(true);
                             })
@@ -3779,12 +3822,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onDeletePressed(int id) {
-                    showDeleteAlert(getMessagesController().getDialogFilters().get(id));
+                    showDeleteAlert(safegramTabFilters().get(id));
                 }
             });
         }
 
-        if (allowSwitchAccount && UserConfig.getActivatedAccountsCount() > 1) {
+        if (allowSwitchAccount && org.telegram.messenger.mod.AccountLock.visibleAccountCount() > 1) { // safegram: hidden accounts do not count
             switchItem = menu.addItemWithWidth(11, 0, dp(56));
             AvatarDrawable avatarDrawable = new AvatarDrawable();
             avatarDrawable.setTextSize(dp(12));
@@ -3912,7 +3955,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     });
                     showDialog(sheet);
                 } else if (id == remove_from_folder) {
-                    MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(viewPages[0].selectedType);
+                    MessagesController.DialogFilter filter = safegramTabFilters().get(viewPages[0].selectedType);
                     ArrayList<Long> neverShow = FiltersListBottomSheet.getDialogsCount(DialogsActivity.this, filter, selectedDialogs, false, false);
 
                     int currentCount;
@@ -4439,6 +4482,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 @Override
                 public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                     viewPage.dialogsItemAnimator.onListScroll(-dy);
+                    if (actionBar != null && !onlySelect && folderId == 0 && viewPage == viewPages[0]) {
+                        // safegram: MD3 large title collapses as the list scrolls
+                        actionBar.setMd3Collapse(recyclerView.computeVerticalScrollOffset() / (float) dp(64));
+                    }
                     int firstVisiblePosition = -1;
                     int lastVisiblePosition = -1;
                     for (int i = 0; i < recyclerView.getChildCount(); i++) {
@@ -4650,7 +4697,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         searchTabsViewBackground.setRadius(dp(18));
         searchTabsViewBackground.setPadding(dp(6.666f));
         searchTabsAndFiltersLayout.setPadding(0, dp(7), 0, dp(7));
-        searchTabsAndFiltersLayout.setBlurredBackground(searchTabsViewBackground);
+        if (!org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: MD3 draws the search types as separate chips, no bar
+            searchTabsAndFiltersLayout.setBlurredBackground(searchTabsViewBackground);
+        }
 
         filtersView = new FiltersView(getParentActivity(), null);
         filtersView.setPadding(0, dp(3), 0, dp(3));
@@ -5095,7 +5144,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     fragmentView.invalidate();
                 }
             });
-            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
+            final int tabsSide = org.telegram.messenger.mod.ModTheme.isMd3() ? 0 : 4; // safegram
+            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, tabsSide, 0, tabsSide, 0));
         }
 
         if (fragmentSearchField != null) {
@@ -5277,7 +5327,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(animatedStatusView, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.TOP));
         }
         if (fragmentSearchField != null) {
-            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
+            final int searchSide = org.telegram.messenger.mod.ModTheme.isMd3() ? 11 : 7; // safegram: the pill starts at 16dp
+            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, searchSide, -2, searchSide, 0));
         }
 
 
@@ -5708,6 +5759,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isStarsSubscriptionHintVisible() {
+        if (org.telegram.messenger.mod.ModFeatures.promosHidden()) return false; // safegram
         if (folderId != 0 || communityId != 0) {
             return false;
         }
@@ -5751,6 +5803,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isPremiumRestoreHintVisible() {
+        if (org.telegram.messenger.mod.ModFeatures.promosHidden()) return false; // safegram
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
             return MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_RESTORE") && !getUserConfig().isPremium() && MediaDataController.getInstance(currentAccount).getPremiumHintAnnualDiscount(false) != null;
         }
@@ -5758,6 +5811,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isPremiumChristmasHintVisible() {
+        if (org.telegram.messenger.mod.ModFeatures.promosHidden()) return false; // safegram
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
             return MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_CHRISTMAS");
         }
@@ -5765,6 +5819,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean isPremiumHintVisible() {
+        if (org.telegram.messenger.mod.ModFeatures.promosHidden()) return false; // safegram
         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && folderId == 0 && communityId == 0) {
             if (MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_UPGRADE") && getUserConfig().isPremium() || MessagesController.getInstance(currentAccount).pendingSuggestions.contains("PREMIUM_ANNUAL") && !getUserConfig().isPremium()) {
                 if (UserConfig.getInstance(currentAccount).isPremium() ? !BuildVars.useInvoiceBilling() && MediaDataController.getInstance(currentAccount).getPremiumHintAnnualDiscount(true) != null : MediaDataController.getInstance(currentAccount).getPremiumHintAnnualDiscount(false) != null) {
@@ -5960,7 +6015,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 MessagesController.getInstance(currentAccount).removeSuggestion(0, "SETUP_PASSKEY");
                 updateDialogsHint();
             });
-        } else if (folderId == 0 && communityId == 0 && getMessagesController().pendingSuggestions.contains("PREMIUM_GRACE")) {
+        } else if (folderId == 0 && communityId == 0 && getMessagesController().pendingSuggestions.contains("PREMIUM_GRACE") && !org.telegram.messenger.mod.ModFeatures.promosHidden() /* safegram */) {
             dialogsHintCellVisible = true;
             dialogsHintCell.setOnClickListener(v -> {
                 Browser.openUrl(getContext(), getMessagesController().config.premiumManageSubscriptionUrl.get());
@@ -6729,7 +6784,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         int index = filterTabsView.getTabsCount() - 1;
-        ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        ArrayList<MessagesController.DialogFilter> filters = safegramTabFilters();
         for (int i = 0; i < filters.size(); ++i) {
             if (filters.get(i).id == fid) {
                 index = i;
@@ -6753,10 +6808,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             viewPages[a].listView.stopScroll();
         }
         int a = animated && viewPages.length > 1 ? 1 : 0;
-        if (viewPages[a].selectedType < 0 || viewPages[a].selectedType >= getMessagesController().getDialogFilters().size()) {
+        if (viewPages[a].selectedType < 0 || viewPages[a].selectedType >= safegramTabFilters().size()) {
             return;
         }
-        MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(viewPages[a].selectedType);
+        MessagesController.DialogFilter filter = safegramTabFilters().get(viewPages[a].selectedType);
         if (filter.isDefault()) {
             viewPages[a].dialogsType = initialDialogsType;
             viewPages[a].listView.updatePullState();
@@ -6805,8 +6860,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterOptions.dismiss();
             filterOptions = null;
         }
-        final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
-        if (filters.size() > 1) {
+        safegramTabsShown = safegramTabsMode(); // safegram
+        final ArrayList<MessagesController.DialogFilter> filters = safegramTabFilters();
+        if (filters.size() > 1 && safegramTabsShown != 2 /* safegram */) {
             if (force || filterTabsView.getVisibility() != View.VISIBLE) {
                 boolean animatedUpdateItems = animated;
                 if (filterTabsView.getVisibility() != View.VISIBLE) {
@@ -6917,6 +6973,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (!found) {
                     switchToCurrentSelectedMode(false);
                 }
+            }
+        }
+        // safegram: the list must match the highlighted tab, "All chats" is not always the first one
+        if (canShowFilterTabsView && !filterTabsView.isEmpty() && viewPages[0].dialogsType == initialDialogsType && !filterTabsView.currentTabIsDefault()) {
+            final int tabId = filterTabsView.getCurrentTabId();
+            if (tabId >= 0 && tabId < filters.size()) {
+                viewPages[0].selectedType = tabId;
+                switchToCurrentSelectedMode(false);
             }
         }
         // a recreated list (account switch) gets no filters update: the tabs are built here
@@ -7830,7 +7894,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean load = false;
         boolean loadFromCache = false;
         if (viewPage.dialogsType == DIALOGS_TYPE_FOLDER1 || viewPage.dialogsType == DIALOGS_TYPE_FOLDER2) {
-            ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+            ArrayList<MessagesController.DialogFilter> dialogFilters = safegramTabFilters();
             if (viewPage.selectedType >= 0 && viewPage.selectedType < dialogFilters.size()) {
                 MessagesController.DialogFilter filter = dialogFilters.get(viewPage.selectedType);
                 if ((filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) == 0) {
@@ -8172,15 +8236,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     if (rightSlidingDialogContainer.currentFragment != null && ((TopicsFragment) rightSlidingDialogContainer.currentFragment).getDialogId() == dialogId) {
                                         rightSlidingDialogContainer.finishPreview();
                                     } else {
-                                        viewPages[0].listView.prepareSelectorForAnimation();
-                                        TopicsFragment topicsFragment = new TopicsFragment(args) {
-                                            @Override
-                                            public boolean isRightFragment() {
-                                                return true;
-                                            }
+                                        final Bundle topicsArgs = args;
+                                        final long topicsDialogId = dialogId;
+                                        Runnable openTopics = () -> {
+                                            viewPages[0].listView.prepareSelectorForAnimation();
+                                            TopicsFragment topicsFragment = new TopicsFragment(topicsArgs) {
+                                                @Override
+                                                public boolean isRightFragment() {
+                                                    return true;
+                                                }
+                                            };
+                                            topicsFragment.setParentDialogsActivity(this);
+                                            rightSlidingDialogContainer.presentFragment(getParentLayout(), topicsFragment);
                                         };
-                                        topicsFragment.setParentDialogsActivity(this);
-                                        rightSlidingDialogContainer.presentFragment(getParentLayout(), topicsFragment);
+                                        // safegram: the side panel bypasses ActionBarLayout.presentFragment
+                                        if (org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, topicsDialogId)) {
+                                            org.telegram.messenger.mod.ModUi.askCurrentPassword(getParentActivity(), currentAccount, "Locked chat", () -> {
+                                                org.telegram.messenger.mod.ChatPrivacy.markUnlocked(currentAccount, topicsDialogId);
+                                                openTopics.run();
+                                            });
+                                        } else {
+                                            openTopics.run();
+                                        }
                                     }
                                     if (searchViewPager != null) {
                                         searchViewPager.updateTabs();
@@ -8867,7 +8944,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             floatingButton3.setButtonVisible(isVisible, animated);
         }
         if (floatingButtonStories != null) {
-            floatingButtonStories.setButtonVisible(isVisible, animated);
+            floatingButtonStories.setButtonVisible(isVisible && !org.telegram.messenger.mod.ModFeatures.storiesHidden(), animated); // safegram
         }
     }
 
@@ -8887,11 +8964,137 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    // safegram: messenger mode shows two virtual folders, private chats and groups, instead of all folder tabs.
+    // The user's folders are not touched and come back when the mode is off.
+    private static final int SAFEGRAM_FILTER_PRIVATE_ID = 0x7FFF0001;
+    private static final int SAFEGRAM_FILTER_GROUPS_ID = 0x7FFF0002;
+    private ArrayList<MessagesController.DialogFilter> safegramSplitFilters;
+    private int safegramTabsShown; // safegramTabsMode() the tab bar was built for
+
+    private boolean safegramSplitTabs() {
+        return folderId == 0 && org.telegram.messenger.mod.ModFeatures.messengerMode() && !org.telegram.messenger.mod.ModFeatures.privateMode();
+    }
+
+    /** 0: the user's folders, 1: the messenger pair, 2: no tab bar (private mode, so folder names stay hidden). */
+    private int safegramTabsMode() {
+        if (folderId == 0 && org.telegram.messenger.mod.ModFeatures.privateMode()) {
+            return 2;
+        }
+        return safegramSplitTabs() ? 1 : 0;
+    }
+
+    /** The folders the tab bar shows: the virtual pair in messenger mode, the user's folders otherwise. */
+    private ArrayList<MessagesController.DialogFilter> safegramTabFilters() {
+        if (!safegramSplitTabs()) {
+            return getMessagesController().getDialogFilters();
+        }
+        if (safegramSplitFilters == null) {
+            safegramSplitFilters = new ArrayList<>();
+            MessagesController.DialogFilter personal = new MessagesController.DialogFilter();
+            personal.id = SAFEGRAM_FILTER_PRIVATE_ID;
+            personal.name = getString(R.string.NotificationsPrivateChats);
+            personal.flags = MessagesController.DIALOG_FILTER_FLAG_CONTACTS | MessagesController.DIALOG_FILTER_FLAG_NON_CONTACTS | MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED;
+            safegramSplitFilters.add(personal);
+            MessagesController.DialogFilter groups = new MessagesController.DialogFilter();
+            groups.id = SAFEGRAM_FILTER_GROUPS_ID;
+            groups.name = getString(R.string.FilterGroups);
+            groups.flags = MessagesController.DIALOG_FILTER_FLAG_GROUPS | MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED;
+            safegramSplitFilters.add(groups);
+            safegramSyncPins(); // nothing is selected yet, so this only fills the pins
+        }
+        return safegramSplitFilters;
+    }
+
+    /** Copies the global pin order into the virtual tabs, so pinned chats stay on top there too. */
+    private void safegramSyncPins() {
+        if (safegramSplitFilters == null || !safegramSplitTabs()) {
+            return;
+        }
+        final ArrayList<TLRPC.Dialog> main = getMessagesController().getDialogs(0);
+        final org.telegram.messenger.support.LongSparseIntArray pins = new org.telegram.messenger.support.LongSparseIntArray();
+        for (int i = 0, n = main.size(); i < n; i++) {
+            final TLRPC.Dialog d = main.get(i);
+            if (d != null && d.pinned && !DialogObject.isFolderDialogId(d.id)) {
+                pins.put(d.id, i);
+            }
+        }
+        boolean changed = false;
+        for (MessagesController.DialogFilter f : safegramSplitFilters) {
+            boolean same = f.pinnedDialogs.size() == pins.size();
+            for (int i = 0; same && i < pins.size(); i++) {
+                same = f.pinnedDialogs.get(pins.keyAt(i), Integer.MIN_VALUE) == pins.valueAt(i);
+            }
+            if (!same) {
+                f.pinnedDialogs.clear();
+                for (int i = 0; i < pins.size(); i++) {
+                    f.pinnedDialogs.put(pins.keyAt(i), pins.valueAt(i));
+                }
+                changed = true;
+            }
+        }
+        if (changed) {
+            for (MessagesController.DialogFilter f : safegramSplitFilters) {
+                getMessagesController().onFilterUpdate(f); // re-sorts only a selected filter
+            }
+        }
+    }
+
+    /** Rebuilds the tab bar from scratch when messenger or private mode was switched since the tabs were built. */
+    private void safegramCheckSplitTabs() {
+        if (filterTabsView == null || viewPages == null || safegramTabsMode() == safegramTabsShown
+                || inPreviewMode || searchIsShowed || (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
+            return; // updateFilterTabs would skip now; the next reload retries
+        }
+        getMessagesController().selectDialogFilter(null, 0);
+        getMessagesController().selectDialogFilter(null, 1);
+        if (safegramTabsMode() == 2) {
+            updateFilterTabs(true, false); // hides the bar and goes to All chats; needs the old tabs to find it
+            filterTabsView.removeTabs();
+            return;
+        }
+        for (int a = 0; a < viewPages.length; a++) {
+            viewPages[a].selectedType = 0;
+        }
+        filterTabsView.resetTabId();
+        filterTabsView.removeTabs();
+        updateFilterTabs(true, false);
+        filterTabsView.selectTabWithId(0, 1f);
+    }
+
+    /**
+     * safegram: unread chat count of a folder tab that ignores chats hidden by messenger/private mode.
+     * The stored counters include every chat, so the tab would leak unread counts of hidden chats.
+     * filter == null means the main "All chats" tab.
+     */
+    private int safegramVisibleUnreadCount(MessagesController.DialogFilter filter) {
+        final MessagesController mc = getMessagesController();
+        final boolean showMuted = getNotificationsController().showBadgeMuted;
+        int count = 0;
+        for (TLRPC.Dialog d : mc.getAllDialogs()) {
+            if (d == null || DialogObject.isFolderDialogId(d.id) || !mc.isDialogUnreadForList(d)) continue;
+            if (org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, d.id)) continue;
+            long peerId = d.id;
+            if (DialogObject.isEncryptedDialog(peerId)) {
+                // filters match a secret chat by its user, as MessagesController.sortDialogs does
+                final TLRPC.EncryptedChat encryptedChat = mc.getEncryptedChat(DialogObject.getEncryptedChatId(peerId));
+                if (encryptedChat != null) peerId = encryptedChat.user_id;
+            }
+            if (filter == null) {
+                if (d.folder_id != 0 || !showMuted && mc.isDialogMuted(d.id, 0)) continue;
+            } else if (!filter.includesDialog(getAccountInstance(), peerId, d)) {
+                continue;
+            }
+            count++;
+        }
+        return count;
+    }
+
     public boolean storiesEnabled = true;
     private void updateStoriesPosting() {
         final boolean storiesEnabled = getMessagesController().storiesEnabled();
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
+            updateFloatingButtonVisibility(false); // safegram: hide story FAB when stories are hidden
             if (!this.storiesEnabled && storiesEnabled && storyHint != null) {
                 storyHint.show();
             }
@@ -9155,7 +9358,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (viewPages == null || viewPages[0] == null) {
             return null;
         }
-        final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        final ArrayList<MessagesController.DialogFilter> filters = safegramTabFilters();
         final int index = bannerSelectedType >= 0 ? bannerSelectedType : viewPages[0].selectedType;
         if (index < 0 || index >= filters.size()) {
             return null;
@@ -9177,7 +9380,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         bannerSelectedType = selectedType;
         final MessagesController.DialogFilter filter = getUnreadOnlyBannerFilter();
         bannerSelectedType = -1;
-        final boolean visible = filter != null && getMessagesController().getDialogFilters().size() > 1 && getMessagesController().isFilterUnreadOnly(filter);
+        final boolean visible = filter != null && safegramTabFilters().size() > 1 && getMessagesController().isFilterUnreadOnly(filter);
         filterTabsView.setUnreadOnlyBannerVisible(visible, animated && filterTabsView.getVisibility() == View.VISIBLE);
     }
 
@@ -9245,7 +9448,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int getPinnedCount() {
         int pinnedCount = 0;
         ArrayList<TLRPC.Dialog> dialogs;
-        boolean containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
+        boolean containsFilter = !safegramSplitTabs() /* safegram: pins in virtual tabs are the global pins */ && (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
         if (containsFilter && isPageUnreadOnly(viewPages[0])) {
             // the list hides read pinned chats; count the folder's pins among all of its dialogs
             final MessagesController.DialogFilter filter = getPageFilter(viewPages[0]);
@@ -9291,7 +9494,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return false;
         }
         MessagesController.DialogFilter filter;
-        boolean containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
+        boolean containsFilter = !safegramSplitTabs() /* safegram: pins in virtual tabs are the global pins */ && (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
         if (containsFilter) {
             filter = getMessagesController().selectedDialogFilter[viewPages[0].dialogsType == 8 ? 1 : 0];
         } else {
@@ -9312,7 +9515,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         MessagesController.DialogFilter filter;
-        boolean containsFilter = (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
+        boolean containsFilter = !safegramSplitTabs() /* safegram: pins in virtual tabs are the global pins */ && (viewPages[0].dialogsType == 7 || viewPages[0].dialogsType == 8) && (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null));
         if (containsFilter) {
             filter = getMessagesController().selectedDialogFilter[viewPages[0].dialogsType == 8 ? 1 : 0];
         } else {
@@ -9690,11 +9893,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void markAsRead(long did) {
+        org.telegram.messenger.mod.RequestFilter.allowReadsFor(did);
         TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(did);
         if (dialog instanceof TLRPC.TL_dialogCommunity) {
             final ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getDialogsByCommunity(dialog.community_id);
             if (dialogs != null) {
                 for (TLRPC.Dialog d : dialogs) {
+                    org.telegram.messenger.mod.RequestFilter.allowReadsFor(d.id);
                     markAsRead(d.id);
                 }
             }
@@ -9739,6 +9944,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void markDialogsAsRead(ArrayList<TLRPC.Dialog> dialogs) {
+        for (int i = 0; i < dialogs.size(); i++) {
+            org.telegram.messenger.mod.RequestFilter.allowReadsFor(dialogs.get(i).id);
+        }
         debugLastUpdateAction = 2;
         // a list hiding read dialogs empties: the rows go away from the frozen list (no animation), the read state lands later
         final boolean dropRows = pageHidesRead(viewPages[0]) && !dialogsListFrozen;
@@ -10095,7 +10303,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (removeFromFolderItem != null) {
-            boolean cantRemoveFromFolder = filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.currentTabIsDefault();
+            boolean cantRemoveFromFolder = safegramSplitTabs() /* safegram */ || filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.currentTabIsDefault();
             if (!cantRemoveFromFolder) {
                 try {
                     final int dialogsCount = getDialogsArray(currentAccount, viewPages[0].dialogsAdapter.getDialogsType(), folderId, dialogsListFrozen).size();
@@ -10679,6 +10887,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.dialogsNeedReload) {
+            safegramCheckSplitTabs(); // safegram
+            checkUi_itemPasscodeVisibility(); // safegram: Profile button switch
+            safegramSyncPins(); // safegram
             if (viewPages == null || dialogsListFrozen) {
                 return;
             }
@@ -10760,6 +10971,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (id == NotificationCenter.updateInterfaces) {
             Integer mask = (Integer) args[0];
             updateVisibleRows(mask);
+            if ((mask & (MessagesController.UPDATE_MASK_AVATAR | MessagesController.UPDATE_MASK_NAME)) != 0) {
+                updateAvatarItem(); // safegram
+            }
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (mask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0) {
                 filterTabsView.checkTabsCounter();
             }
@@ -11173,6 +11387,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
+        if (frozen && frozenDialogsList != null) {
+            return frozenDialogsList;
+        }
+        // tgmod: hidden chats never reach the list
+        return org.telegram.messenger.mod.ChatPrivacy.filter(currentAccount, getDialogsArrayInternal(currentAccount, dialogsType, folderId, frozen));
+    }
+
+    private ArrayList<TLRPC.Dialog> getDialogsArrayInternal(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }
@@ -13415,6 +13637,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void openWriteContacts() {
         Bundle args = new Bundle();
         args.putBoolean("destroyAfterSelect", true);
+        if (org.telegram.messenger.mod.ModFeatures.privateMode()) {
+            args.putBoolean("createSecretChat", true); // safegram: private mode starts secret chats only
+        }
         presentFragment(new ContactsActivity(args));
     }
 
@@ -13541,6 +13766,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    /** safegram: flips a chat mode from the main menu and refreshes everything that depends on it. */
+    private void safegramToggleMode(String key) {
+        // hidegram: turning Private mode off asks for the password, as in the mod settings; turning it on does not
+        if (org.telegram.messenger.mod.ModConfig.PRIVATE_MODE.equals(key) && org.telegram.messenger.mod.ModConfig.get(key)) {
+            org.telegram.messenger.mod.ModUi.askSettingsPassword(getParentActivity(), currentAccount, () -> {
+                org.telegram.messenger.mod.ModConfig.set(key, false);
+                org.telegram.messenger.mod.ModFeatures.notifyChanged();
+            });
+            return;
+        }
+        org.telegram.messenger.mod.ModConfig.set(key, !org.telegram.messenger.mod.ModConfig.get(key));
+        org.telegram.messenger.mod.ModFeatures.notifyChanged();
+    }
+
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem);
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
@@ -13624,7 +13863,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             boolean toDark;
-            if (toDark = dayThemeName.equals(themeInfo.getKey())) {
+            // safegram: go by the active theme's darkness, not its key (an MD3 / custom day theme is not lastDayTheme)
+            if (toDark = !themeInfo.isDark()) {
                 themeInfo = Theme.getTheme(nightThemeName);
             } else {
                 themeInfo = Theme.getTheme(dayThemeName);
@@ -13634,6 +13874,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_NIGHT));
             });
         });
+        // safegram: quick toggles for the chat modes
+        io.addGap();
+        io.addChecked(org.telegram.messenger.mod.ModFeatures.messengerMode(), R.drawable.msg_discussion, "Messenger mode",
+                () -> safegramToggleMode(org.telegram.messenger.mod.ModConfig.MESSENGER_MODE));
+        io.addChecked(org.telegram.messenger.mod.ModFeatures.privateMode(), R.drawable.msg_secret, "Private mode",
+                () -> safegramToggleMode(org.telegram.messenger.mod.ModConfig.PRIVATE_MODE));
+        if (safegramSplitTabs()) {
+            // safegram: the virtual tabs have no archive row, so the archive opens from here
+            io.add(R.drawable.msg_archive, getString(R.string.ArchivedChats), () -> {
+                Bundle args = new Bundle();
+                args.putInt("folderId", 1);
+                presentFragment(new DialogsActivity(args));
+            });
+        }
         io.addGap();
         io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {
             presentFragment(new ContactsActivity(null));
@@ -13683,11 +13937,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             }
-        }
-        if (getMessagesController().callsTabShown()) {
-            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {
-                presentFragment(new SettingsActivity());
-            });
         }
 
         if (proxyMenuSubItem != null) {
@@ -14027,13 +14276,28 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         FragmentFloatingButton.setAnimatedVisibility(optionsItem, factor);
     }
 
+    private void updateAvatarItem() {
+        if (avatarItemImage == null) {
+            return;
+        }
+        final TLRPC.User user = getUserConfig().getCurrentUser();
+        final AvatarDrawable drawable = new AvatarDrawable();
+        drawable.setTextSize(dp(12));
+        drawable.setInfo(currentAccount, user);
+        avatarItemImage.getImageReceiver().setCurrentAccount(currentAccount);
+        avatarItemImage.setForUserOrChat(user, drawable);
+    }
+
     private void checkUi_itemPasscodeVisibility() {
-        final float factor0 = SharedConfig.passcodeHash.isEmpty() ? 0 : 1;
+        final float factor0 = org.telegram.messenger.mod.AccountLock.hasLock(currentAccount) ? 1 : 0;
         final float factor1 = 1f - animatorSearchVisible.getFloatValue();
         final float factor2 = 1f - getRightSlidingProgress();
         final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
         final float factor = factor0 * factor1 * factor2 * factor3;
         FragmentFloatingButton.setAnimatedVisibility(passcodeItem, factor);
+        if (avatarItem != null) {
+            FragmentFloatingButton.setAnimatedVisibility(avatarItem, (org.telegram.messenger.mod.ModFeatures.profileButtonShown() ? 1f : 0f) * factor1 * factor2 * factor3); // safegram
+        }
     }
 
     private void checkUi_itemDownloadsVisibility() {
@@ -14145,7 +14409,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (communityId != 0) {
             return navigationBarHeight + dp(12 + 48 + 12);
         } else {
-            return navigationBarHeight + additionNavigationBarHeight;
+            // safegram: the end of the list can scroll clear of the MD3 FAB
+            final int fabSpace = !onlySelect && org.telegram.messenger.mod.ModTheme.isMd3() ? dp(16 + 56 + 16) : 0;
+            return navigationBarHeight + additionNavigationBarHeight + fabSpace;
         }
     }
 
@@ -14300,7 +14566,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
+            if (UserConfig.getInstance(a).isClientActivated() && !org.telegram.messenger.mod.AccountLock.isHidden(a)) {
                 accountNumbers.add(a);
             }
         }
@@ -14333,6 +14599,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     final CharSequence carrySeed = sharedTextSeed;
                     final CharSequence carryCaption = commentView != null ? commentView.getFieldText() : null;
                     launchActivity.switchToAccount(account, true);
+                    if (mainTabsActivityController != null) {
+                        return; // hidegram: the main list: its tabs are already open for the new account; only a chat picker is opened again
+                    }
 
                     final DialogsActivity dialogsActivity = new DialogsActivity(arguments);
                     dialogsActivity.setDelegate(oldDelegate);

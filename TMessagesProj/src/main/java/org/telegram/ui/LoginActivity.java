@@ -1691,6 +1691,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         UserConfig.getInstance(currentAccount).syncContacts = syncContacts;
         UserConfig.getInstance(currentAccount).setCurrentUser(res.user);
         UserConfig.getInstance(currentAccount).saveConfig(true);
+        org.telegram.messenger.mod.AccountLock.markPasswordOfferPending(currentAccount); // hidegram: offer every new account, the first one too, its own password once
         MessagesStorage.getInstance(currentAccount).cleanup(true);
         ArrayList<TLRPC.User> users = new ArrayList<>();
         users.add(res.user);
@@ -3098,6 +3099,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         if (!userConfig.isClientActivated()) {
                             continue;
                         }
+                        if (org.telegram.messenger.mod.AccountLock.isHidden(a)) {
+                            continue; // safegram: "already logged in → Switch" would open a hidden account without its password
+                        }
                         String userPhone = userConfig.getCurrentUser().phone;
                         if (PhoneNumberUtils.compare(phone, userPhone) && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {
                             final int num = a;
@@ -3126,6 +3130,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (forceDisableSafetyNet || TextUtils.isEmpty(BuildVars.SAFETYNET_KEY)) {
                 settings.allow_firebase = false;
             }
+            // tgmod: Firebase SMS / Play Integrity checks are bound to the official app signature and hang here
+            settings.allow_firebase = false;
+            settings.allow_app_hash = false;
 
             ArrayList<TLRPC.TL_auth_authorization> loginTokens = AuthTokensHelper.getSavedLogInTokens();
             if (loginTokens != null) {
@@ -3646,6 +3653,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         UserConfig userConfig = UserConfig.getInstance(a);
                         if (!userConfig.isClientActivated()) {
                             continue;
+                        }
+                        if (org.telegram.messenger.mod.AccountLock.isHidden(a)) {
+                            continue; // safegram: never switch into a hidden account from the login screen
                         }
                         if (userConfig.getClientUserId() == userId && ConnectionsManager.getInstance(a).isTestBackend() == testBackend) {
                             if (UserConfig.selectedAccount != a) {
@@ -5918,10 +5928,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void saveStateParams(Bundle bundle) {
-            String code = codeField.getText().toString();
-            if (code.length() != 0) {
-                bundle.putString("passview_code", code);
-            }
+            // safegram: the cloud password is never written to disk
             if (currentParams != null) {
                 bundle.putBundle("passview_params", currentParams);
             }

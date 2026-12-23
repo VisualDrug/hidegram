@@ -1308,7 +1308,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             public void draw(@NonNull Canvas canvas) {
                 super.draw(canvas);
                 fadeDrawable.setBounds(0, getMeasuredHeight() - systemInsets.bottom - dp(72), getMeasuredWidth(), getMeasuredHeight());
-                fadeDrawable.draw(canvas);
+                if (!org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) { // safegram: flat MD3 bars, no fade
+                    fadeDrawable.draw(canvas);
+                }
             }
         };
         containerView.addView(bottomFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 300, Gravity.BOTTOM));
@@ -1542,7 +1544,13 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 captionContainerBg.setBounds(0, (int) captionEditTextTopOffset, getMeasuredWidth(), getMeasuredHeight());
-                captionContainerBg.draw(canvas);
+                if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                    // safegram: docked comment bar, same geometry as the pill (starts 2dp below the old top)
+                    md3BarPaint.setColor(getThemedColor(Theme.key_chat_messagePanelBackground) | 0xFF000000);
+                    canvas.drawRect(0, captionEditTextTopOffset + dp(2), getMeasuredWidth(), getMeasuredHeight(), md3BarPaint);
+                } else {
+                    captionContainerBg.draw(canvas);
+                }
                 canvas.save();
                 canvas.clipRect(0, captionEditTextTopOffset, getMeasuredWidth(), getMeasuredHeight());
                 super.dispatchDraw(canvas);
@@ -1789,7 +1797,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
         emojiViewChildBg = iBlur3FactoryFrostedLiquidGlass.create(sizeNotifierFrameLayout, BlurredBackgroundProviderImpl.inputFieldShareAlert(resourcesProvider));
         emojiViewChildBg.enableInAppKeyboardOptimization();
-        emojiViewChildBg.setRadius(dp(29), dp(29), 0, 0);
+        emojiViewChildBg.setRadius(org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 0 : dp(29), org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 0 : dp(29), 0, 0);
         emojiViewChildBg.setThickness(dp(32));
         emojiViewChildBg.setIntensity(0.4f);
 
@@ -1802,7 +1810,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             BlurredBackgroundDrawable d = iBlur3FactoryLiquidGlass.create(pickerBottomLayout, BlurredBackgroundProviderImpl.inputFieldShareAlert(resourcesProvider));
             d.setPadding(dp(9));
             d.setRadius(dp(22));
-            pickerBottomLayout.setBackground(d);
+            pickerBottomLayout.setBackground(org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? md3Bar() : d);
             pickerBottomLayout.setPadding(dp(9), dp(9), dp(9), dp(9));
         }
 
@@ -1810,7 +1818,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             BlurredBackgroundDrawable d = iBlur3FactoryLiquidGlass.create(timestampFrameLayout, BlurredBackgroundProviderImpl.inputFieldShareAlert(resourcesProvider));
             d.setPadding(dp(9));
             d.setRadius(dp(22));
-            timestampFrameLayout.setBackground(d);
+            timestampFrameLayout.setBackground(org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? md3Bar() : d);
             timestampFrameLayout.setPadding(dp(9), dp(9), dp(9), dp(9));
         }
 
@@ -2903,8 +2911,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 if (!(dialog instanceof TLRPC.TL_dialog)) {
                     continue;
                 }
-                if (dialog.id == selfUserId) {
-                    continue;
+                if (dialog.id == selfUserId || org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, dialog.id)) {
+                    continue; // safegram: hidden chats are not share targets
                 }
                 if (!DialogObject.isEncryptedDialog(dialog.id)) {
                     if (DialogObject.isUserDialog(dialog.id)) {
@@ -3353,6 +3361,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 if (searchId != lastSearchId) {
                     return;
                 }
+                // safegram: hidden chats stay out of the share search
+                result.removeIf(o -> o instanceof DialogSearchResult && org.telegram.messenger.mod.ChatPrivacy.isHiddenObject(currentAccount, ((DialogSearchResult) o).object));
                 int oldItemCount = getItemCount();
                 internalDialogsIsSearching = false;
                 lastLocalSearchId = searchId;
@@ -3944,6 +3954,14 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private final @Nullable GlassSourceRenderNode iBlur3SourceGlassFrosted;
     private final @Nullable GlassSourceRenderNode iBlur3SourceGlass;
     private final @NonNull GlassSourceColor iBlur3SourceColor;
+    // safegram: flat MD3 bottom bar instead of a floating pill
+    private final android.graphics.Paint md3BarPaint = new android.graphics.Paint();
+
+    private android.graphics.drawable.Drawable md3Bar() {
+        return new android.graphics.drawable.InsetDrawable(new android.graphics.drawable.ColorDrawable(
+            getThemedColor(Theme.key_chat_messagePanelBackground) | 0xFF000000), 0, dp(2), 0, 0);
+    }
+
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryLiquidGlass;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryFrostedLiquidGlass;
     private final @NonNull BlurredBackgroundDrawableViewFactory iBlur3FactoryFade;

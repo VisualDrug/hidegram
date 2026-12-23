@@ -971,6 +971,7 @@ public class LocationController extends BaseController implements NotificationCe
     public static int getLocationsCount() {
         int count = 0;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (org.telegram.messenger.mod.AccountLock.isClosed(a)) continue; // safegram: live locations of hidden accounts are not shown
             count += LocationController.getInstance(a).sharingLocationsUI.size();
         }
         return count;

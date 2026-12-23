@@ -84,6 +84,7 @@ public class VideoPlayerSeekBar {
     private float animateThumbProgress = 1f;
     private AnimatedFloat animateThumbLoopBackProgress;
     private float loopBackWasThumbX;
+    private final org.telegram.messenger.mod.Md3Wave md3Wave = new org.telegram.messenger.mod.Md3Wave(); // hidegram
 
     public VideoPlayerSeekBar(View parent) {
         if (paint == null) {
@@ -97,6 +98,11 @@ public class VideoPlayerSeekBar {
         thumbWidth = AndroidUtilities.dp(24);
         currentRadius = AndroidUtilities.dp(6);
         animateThumbLoopBackProgress = new AnimatedFloat(0f, parent, 0, 300, CubicBezierInterpolator.EASE_OUT_QUINT);
+    }
+
+    /** hidegram: the played part is wavy while this is true. */
+    public void setPlaying(boolean playing) {
+        md3Wave.setPlaying(playing);
     }
 
     public void setDelegate(SeekBarDelegate seekBarDelegate) {
@@ -369,6 +375,17 @@ public class VideoPlayerSeekBar {
             loopBack = 0;
         }
 
+        // hidegram: MD3 bar, the rest of the track starts after a gap behind the handle
+        final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3();
+        final float trackLeft = rect.left;
+        final float md3Gap = md3 ? AndroidUtilities.dp(org.telegram.messenger.mod.Md3Wave.GAP) * (1f - transitionProgress) : 0;
+        if (md3) {
+            if (md3Wave.step(pressed) && transitionProgress < 1f) {
+                view.invalidate();
+            }
+            rect.left = horizontalPadding + thumbWidth / 2f + (pressed ? draggingThumbX : currentThumbX) + md3Gap;
+        }
+
         // background
         rect.right = horizontalPadding + AndroidUtilities.lerp(width - thumbWidth / 2f, parentView.getWidth() - horizontalPadding * 2f, transitionProgress);
         setPaintColor(selected ? backgroundSelectedColor : backgroundColor, 1f - transitionProgress);
@@ -403,6 +420,8 @@ public class VideoPlayerSeekBar {
                 drawProgressBar(canvas, rect, paint);
             }
         }
+
+        rect.left = trackLeft;
 
         int newRad = AndroidUtilities.dp(pressed ? 8 : 6);
         if (currentRadius != newRad) {
@@ -445,7 +464,11 @@ public class VideoPlayerSeekBar {
 
             setPaintColor(ColorUtils.blendARGB(circleColor, getProgress() == 0 ? Color.TRANSPARENT : smallLineColor, transitionProgress), 1f - transitionProgress);
             float wasRight = horizontalPadding + AndroidUtilities.lerp(thumbWidth / 2f + loopBackWasThumbX, (parentView.getWidth() - horizontalPadding * 2f) * (loopBackWasThumbX / (float) (width - thumbWidth)), transitionProgress);
-            canvas.drawCircle(wasRight, rect.centerY(), circleRadius * loopBack, paint);
+            if (md3) {
+                org.telegram.messenger.mod.Md3Wave.drawHandle(canvas, wasRight, rect.centerY(), false, loopBack * (1f - transitionProgress), paint);
+            } else {
+                canvas.drawCircle(wasRight, rect.centerY(), circleRadius * loopBack, paint);
+            }
         }
 
         // progress
@@ -456,11 +479,22 @@ public class VideoPlayerSeekBar {
             drawProgressBar(canvas, rect, strokePaint);
         }
         setPaintColor(ColorUtils.blendARGB(progressColor, smallLineColor, transitionProgress), 1f);
-        drawProgressBar(canvas, rect, paint);
+        final float handleX = rect.right;
+        rect.right -= md3Gap;
+        if (md3 && (timestamps == null || timestamps.isEmpty())) {
+            md3Wave.draw(canvas, rect.left, rect.right, rect.centerY(), rect.height(), 1f - transitionProgress, paint);
+        } else {
+            drawProgressBar(canvas, rect, paint);
+        }
+        rect.right = handleX;
 
         // circle
         setPaintColor(ColorUtils.blendARGB(circleColor, getProgress() == 0 ? Color.TRANSPARENT : smallLineColor, transitionProgress), 1f - transitionProgress);
-        canvas.drawCircle(rect.right, rect.centerY(), circleRadius * (1f - loopBack), paint);
+        if (md3) {
+            org.telegram.messenger.mod.Md3Wave.drawHandle(canvas, rect.right, rect.centerY(), pressed, (1f - loopBack) * (1f - transitionProgress), paint);
+        } else {
+            canvas.drawCircle(rect.right, rect.centerY(), circleRadius * (1f - loopBack), paint);
+        }
 
         drawTimestampLabel(canvas);
     }
@@ -472,6 +506,9 @@ public class VideoPlayerSeekBar {
     private static Path tmpPath;
 
     private void drawProgressBar(Canvas canvas, RectF rect, Paint paint) {
+        if (rect.right <= rect.left) {
+            return;
+        }
         float radius = AndroidUtilities.dp(AndroidUtilities.lerp(2, 1, transitionProgress));
         if (timestamps == null || timestamps.isEmpty()) {
             canvas.drawRoundRect(rect, radius, radius, paint);

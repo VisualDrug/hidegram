@@ -163,6 +163,12 @@ public class ActionBarPopupWindow extends PopupWindow {
 
             if (resId != 0) {
                 backgroundDrawable = getResources().getDrawable(resId).mutate();
+                if (resourcesProvider == null && (resId == R.drawable.popup_fixed_alert2 || resId == R.drawable.popup_fixed_alert3 || resId == R.drawable.popup_fixed_alert)) {
+                    backgroundDrawable = org.telegram.messenger.mod.Md3Shape.wrap(backgroundDrawable, 22, 22, false); // safegram: MD3 menu
+                }
+                if (resId == R.drawable.popup_fixed_alert4 && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                    backgroundDrawable = org.telegram.messenger.mod.Md3Shape.wrap(backgroundDrawable, 22, 22, false); // safegram: the ItemOptions menus
+                }
                 setPadding(dp(8), dp(8), dp(8), dp(8));
             }
             if (backgroundDrawable != null) {
@@ -1190,6 +1196,15 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         public void setColor(int color) {
             setBackgroundColor(color);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: a thin split between menu groups, not a heavy band
+                shadowDrawable = null;
+                heightMeasureSpec = MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(3), MeasureSpec.EXACTLY);
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         }
 
         @Override

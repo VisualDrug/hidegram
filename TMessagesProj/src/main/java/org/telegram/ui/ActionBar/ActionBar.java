@@ -667,7 +667,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             ThemeBind.textColor(titleTextView[i], Theme.key_actionBarDefaultTitle, resourcesProvider);
         }
         titleTextView[i].setEmojiColor(titleTextView[i].getTextColor());
-        titleTextView[i].setTypeface(AndroidUtilities.bold());
+        titleTextView[i].setTypeface(md3() ? android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL) : AndroidUtilities.bold()); // safegram: MD3 Title Large is regular weight
         titleTextView[i].setDrawablePadding(dp(4));
         titleTextView[i].setPadding(0, dp(8), 0, dp(8));
         titleTextView[i].setRightDrawableTopPadding(-dp(1));
@@ -811,6 +811,42 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public SimpleTextView getSubtitleTextView() {
         return subtitleTextView;
+    }
+
+    /** safegram: Material 3 look is on (safegram theme, no custom resources provider). */
+    private boolean md3() {
+        return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+    }
+
+    /** safegram: air between the header avatar and the edge of its pill. The chat has its own resources provider, hence no argument. */
+    private static int md3AvatarRoom() {
+        return org.telegram.messenger.mod.ModTheme.isMd3() ? dp(4) : 0;
+    }
+
+    private float md3Collapse = -1;
+
+    /**
+     * safegram: MD3 large top app bar — 0 shows the expanded title (Headline Medium, 28sp),
+     * 1 the collapsed one (Title Large, 22sp). Driven by the list scroll.
+     */
+    public void setMd3Collapse(float collapse) {
+        if (!md3()) {
+            collapse = 1f;
+        }
+        collapse = Math.max(0f, Math.min(1f, collapse));
+        if (collapse == md3Collapse || titleTextView[0] == null) {
+            return;
+        }
+        final boolean first = md3Collapse < 0;
+        md3Collapse = collapse;
+        if (first) {
+            requestLayout(); // the large title's start inset (onLayout) depends on it
+        }
+        float scale = 1f + (28f / 22f - 1f) * (1f - collapse);
+        titleTextView[0].setPivotX(LocaleController.isRTL ? titleTextView[0].getWidth() : 0);
+        titleTextView[0].setPivotY(titleTextView[0].getHeight() / 2f);
+        titleTextView[0].setScaleX(scale);
+        titleTextView[0].setScaleY(scale);
     }
 
     public SimpleTextView getTitleTextView() {
@@ -1631,7 +1667,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         }
                     } else {
                         if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
-                            titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
+                            titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : (md3() ? 22 : 20));
                         }
                         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                             subtitleTextView.setTextSize(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 14 : 16);
@@ -1644,7 +1680,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
                 if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
                     titleTextView[i].measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(24) + titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom(), MeasureSpec.AT_MOST));
-                    if (centerScale) {
+                    if (i == 0 && md3Collapse >= 0) {
+                        // safegram: the MD3 large title scales from its start edge (see setMd3Collapse)
+                        titleTextView[i].setPivotX(LocaleController.isRTL ? titleTextView[i].getMeasuredWidth() : 0);
+                        titleTextView[i].setPivotY(titleTextView[i].getMeasuredHeight() / 2f);
+                    } else if (centerScale) {
                         CharSequence text = titleTextView[i].getText();
                         titleTextView[i].setPivotX(titleTextView[i].getTextPaint().measureText(text, 0, text.length()) / 2f);
                         titleTextView[i].setPivotY((dp(24) >> 1));
@@ -1701,7 +1741,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             backButtonImageView.layout(0, additionalTop, backButtonImageView.getMeasuredWidth(), additionalTop + backButtonImageView.getMeasuredHeight());
             textLeft = glassMode ? dp(76) : dp(AndroidUtilities.isTablet() ? 80 : 72);
         } else {
-            textLeft = glassMode ? dp(24) : dp(AndroidUtilities.isTablet() ? 26 : 18);
+            // safegram: the MD3 large title sits on the 12dp content line of the search pill and the avatars
+            textLeft = md3Collapse >= 0 && md3() ? dp(12) : glassMode ? dp(24) : dp(AndroidUtilities.isTablet() ? 26 : 18);
         }
         textLeft += additionalTextLeft;
 
@@ -2511,14 +2552,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int widthDefault = rightDefault - leftDefault;
                 final int left, right;
                 if (chatAvatarContainer != null) {
-                    final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2), widthDefault, Math.max(searchFactor, actionModeFactor));
+                    final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2 + md3AvatarRoom()), widthDefault, Math.max(searchFactor, actionModeFactor));
                     left = (rightDefault + leftDefault - width) / 2;
                     right = left + width;
 
                     final float translationX = left
                             - ((MarginLayoutParams)(chatAvatarContainer.getLayoutParams())).leftMargin
                             - chatAvatarContainer.getLeftPadding()
-                            + p + dp(3);
+                            + p + dp(3) + md3AvatarRoom();
                     chatAvatarContainer.setTranslationX(translationX);
                     chatAvatarContainer.setPivotX((chatAvatarContainer.getMeasuredWidth()) / 2f - translationX );
                 } else {

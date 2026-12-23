@@ -7206,7 +7206,7 @@ public class AlertsCreator {
 
         for (int a = 0; a < descriptions.length; a++) {
             RadioColorCell cell = new RadioColorCell(parentActivity, resourcesProvider);
-            cell.heightDp = 42;
+            if (!org.telegram.messenger.mod.ModTheme.isMd3()) cell.heightDp = 42;
             cell.setPadding(dp(4), 0, dp(4), 0);
             cell.setTag(a);
             bindRadioColorCell(cell, Theme.key_radioBackground, Theme.key_dialogRadioBackgroundChecked, resourcesProvider);
@@ -7338,6 +7338,24 @@ public class AlertsCreator {
 
     public static AlertDialog.Builder createContactsPermissionDialog(Activity parentActivity, MessagesStorage.IntCallback callback) {
         AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) { // safegram: MD3 dialog with a tonal icon circle instead of the colored banner
+            final android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor(org.telegram.messenger.mod.Md3Palette.secondaryContainer());
+            circle.setSize(AndroidUtilities.dp(56), AndroidUtilities.dp(56));
+            final Drawable icon = parentActivity.getResources().getDrawable(R.drawable.msg_contacts).mutate();
+            icon.setColorFilter(new PorterDuffColorFilter(org.telegram.messenger.mod.Md3Palette.onSecondaryContainer(), PorterDuff.Mode.SRC_IN));
+            final android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(new Drawable[]{circle, icon});
+            final int inset = AndroidUtilities.dp(16);
+            layers.setLayerInset(1, inset, inset, inset, inset);
+            builder.setTopImage(layers, org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh());
+            builder.setTopHeight(104); // 24dp above and below the circle
+            builder.setTitle(LocaleController.getString(R.string.SafegramContactsTitle));
+            builder.setMessage(replaceTags(LocaleController.getString(R.string.SafegramContactsAlert)));
+            builder.setPositiveButton(LocaleController.getString(R.string.ContactsPermissionAlertContinue), (dialog, which) -> callback.run(1));
+            builder.setNegativeButton(LocaleController.getString(R.string.ContactsPermissionAlertNotNow), (dialog, which) -> callback.run(0));
+            return builder;
+        }
         builder.setTopAnimation(R.raw.permission_request_contacts, PERMISSIONS_REQUEST_TOP_ICON_SIZE, false, Theme.getColor(Theme.key_dialogTopBackground)); builder.setTopBackgroundColorKey(Theme.key_dialogTopBackground, null);
         builder.setMessage(replaceTags(LocaleController.getString(R.string.ContactsPermissionAlert)));
         builder.setPositiveButton(LocaleController.getString(R.string.ContactsPermissionAlertContinue), (dialog, which) -> callback.run(1));
@@ -7630,7 +7648,7 @@ public class AlertsCreator {
     }
 
     public static AlertDialog createAccountSelectDialog(Activity parentActivity, final AccountSelectDelegate delegate) {
-        if (UserConfig.getActivatedAccountsCount() < 2) {
+        if (org.telegram.messenger.mod.AccountLock.openAccountCount() < 2) { // safegram: only accounts open without a password are offered
             return null;
         }
 
@@ -7642,7 +7660,7 @@ public class AlertsCreator {
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             TLRPC.User u = UserConfig.getInstance(a).getCurrentUser();
-            if (u != null) {
+            if (u != null && !org.telegram.messenger.mod.AccountLock.isClosed(a)) {
                 AccountSelectCell cell = new AccountSelectCell(parentActivity, false);
                 cell.setAccount(a, false);
                 cell.setPadding(dp(14), 0, dp(14), 0);

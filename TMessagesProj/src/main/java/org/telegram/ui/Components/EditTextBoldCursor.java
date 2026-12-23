@@ -528,10 +528,41 @@ public class EditTextBoldCursor extends EditTextEffects {
         invalidate();
     }
 
+    private Paint md3OutlinePaint;
+
+    /** safegram: MD3 outlined text field, 4dp corners, a 2dp primary outline on focus. Fields without an inset keep the underline. */
+    // safegram: MD3 filled tonal field; an outline appears only for focus and errors
+    private boolean md3Field() {
+        return lineVisible && lineColor != 0 && getPaddingLeft() >= AndroidUtilities.dp(8) && org.telegram.messenger.mod.ModTheme.isMd3();
+    }
+
+    private void drawMd3Field(Canvas canvas, boolean fill) {
+        final boolean error = !TextUtils.isEmpty(errorText);
+        if (!fill && !error && !isFocused()) {
+            return;
+        }
+        if (md3OutlinePaint == null) {
+            md3OutlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        final float inset = fill ? 0 : AndroidUtilities.dp(1);
+        md3OutlinePaint.setStyle(fill ? Paint.Style.FILL : Paint.Style.STROKE);
+        md3OutlinePaint.setStrokeWidth(AndroidUtilities.dp(2));
+        md3OutlinePaint.setColor(fill ? org.telegram.messenger.mod.Md3Palette.surfaceContainerHighest() : error ? errorLineColor : activeLineColor);
+        AndroidUtilities.rectTmp.set(getScrollX() + inset, getScrollY() + inset,
+                getScrollX() + getMeasuredWidth() - inset, getScrollY() + getMeasuredHeight() - inset);
+        final float radius = AndroidUtilities.dp(org.telegram.messenger.mod.Md3Shape.FIELD);
+        canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, md3OutlinePaint);
+    }
+
     private Rect padding = new Rect();
     public void setLineColors(int color, int active, int error) {
         lineVisible = true;
         getContext().getResources().getDrawable(R.drawable.search_dark).getPadding(padding);
+        if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+            // safegram: room inside the MD3 outline
+            padding.left = Math.max(padding.left, AndroidUtilities.dp(12));
+            padding.right = Math.max(padding.right, AndroidUtilities.dp(12));
+        }
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
         lineColor = color;
         activeLineColor = active;
@@ -944,6 +975,9 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (md3Field()) {
+            drawMd3Field(canvas, true);
+        }
         drawHint(canvas);
 
         if (ellipsizeByGradient) {
@@ -1075,7 +1109,9 @@ public class EditTextBoldCursor extends EditTextEffects {
                 }
             }
         }
-        if (lineVisible && lineColor != 0) {
+        if (md3Field()) {
+            drawMd3Field(canvas, false);
+        } else if (lineVisible && lineColor != 0) {
             int lineWidth = dp(1);
             boolean wasLineActive = lineActive;
             if (!TextUtils.isEmpty(errorText)) {

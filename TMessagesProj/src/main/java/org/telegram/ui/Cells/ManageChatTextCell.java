@@ -106,7 +106,7 @@ public class ManageChatTextCell extends FrameLayout {
         textView.layout(viewLeft, viewTop, viewLeft + textView.getMeasuredWidth(), viewTop + textView.getMeasuredHeight());
 
         viewTop = AndroidUtilities.dp(9);
-        viewLeft = !LocaleController.isRTL ? AndroidUtilities.dp(21) : width - imageView.getMeasuredWidth() - AndroidUtilities.dp(21);
+        viewLeft = !LocaleController.isRTL ? AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(21)) : width - imageView.getMeasuredWidth() - AndroidUtilities.dp(org.telegram.messenger.mod.ModTheme.side(21));
         imageView.layout(viewLeft, viewTop, viewLeft + imageView.getMeasuredWidth(), viewTop + imageView.getMeasuredHeight());
     }
 

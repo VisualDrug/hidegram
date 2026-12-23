@@ -62,6 +62,9 @@ public class TextInfoPrivacyCell extends FrameLayout implements Theme.Colorable 
     public TextInfoPrivacyCell(Context context, int padding, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        if (padding >= 21 && padding <= 24) {
+            padding = org.telegram.messenger.mod.ModTheme.side(21); // safegram: line up with the list cells
+        }
 
         textView = new LinkSpanDrawable.LinksTextView(context, links = new LinkSpanDrawable.LinkCollector(this), resourcesProvider) {
             @Override
@@ -136,7 +139,7 @@ public class TextInfoPrivacyCell extends FrameLayout implements Theme.Colorable 
         if (fixedSize == -1) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.EXACTLY));
         } else if (fixedSize != 0) {
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(fixedSize), MeasureSpec.EXACTLY));
+            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(fixedSize == 12 && org.telegram.ui.Components.RecyclerListView.isInMd3Sections(this) ? org.telegram.messenger.mod.Md3Shape.CARD_SPACING : fixedSize), MeasureSpec.EXACTLY));
         } else {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         }

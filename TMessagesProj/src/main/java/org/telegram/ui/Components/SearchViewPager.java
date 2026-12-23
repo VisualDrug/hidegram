@@ -1534,13 +1534,17 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
                 return;
             }
 
-            if (expandedPublicPosts) {
+            // safegram: no channel / app / post search in messenger and private mode; private mode searches chats only
+            final boolean modeHidesTabs = org.telegram.messenger.mod.ModFeatures.anyChatMode();
+            if (expandedPublicPosts && !modeHidesTabs) {
                 items.add(new Item(PUBLIC_POSTS_TYPE));
             }
-            items.add(new Item(CHANNELS_TYPE));
-            items.add(new Item(BOTS_TYPE));
-            items.add(new Item(POSTS_TYPE));
-            if (!showOnlyDialogsAdapter) {
+            if (!modeHidesTabs) {
+                items.add(new Item(CHANNELS_TYPE));
+                items.add(new Item(BOTS_TYPE));
+                items.add(new Item(POSTS_TYPE));
+            }
+            if (!showOnlyDialogsAdapter && !org.telegram.messenger.mod.ModFeatures.privateMode()) {
                 Item item = new Item(FILTER_TYPE);
                 item.filterIndex = 0;
                 items.add(item);

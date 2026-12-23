@@ -85,7 +85,7 @@ class BotButton {
         if (s != 1) {
             canvas.scale(s, s, rect.centerX(), rect.centerY());
         }
-        Arrays.fill(radii, dp(Math.min(6.75f, SharedConfig.bubbleRadius)));
+        Arrays.fill(radii, dp(Math.min(org.telegram.messenger.mod.ModTheme.isMd3() ? 8f : 6.75f, SharedConfig.bubbleRadius)));
         if (hasPositionFlag(MessageObject.POSITION_FLAG_LEFT | MessageObject.POSITION_FLAG_BOTTOM)) {
             radii[6] = radii[7] = dp(SharedConfig.bubbleRadius);
         }

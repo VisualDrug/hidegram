@@ -210,7 +210,7 @@ public class EditTextCell extends FrameLayout implements Theme.Colorable {
             editText.setMaxLines(1);
             editText.setSingleLine(true);
         }
-        editText.setPadding(dp(21), dp(15), dp((maxLength > 0 ? 42 : 0) + 21), dp(15));
+        editText.setPadding(dp(org.telegram.messenger.mod.ModTheme.side(21)), dp(15), dp((maxLength > 0 ? 42 : 0) + org.telegram.messenger.mod.ModTheme.side(21)), dp(15));
         editText.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
         editText.setInputType(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_CLASS_TEXT | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0) | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         editText.setRawInputType(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_CLASS_TEXT | (multiline ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0) | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -324,9 +324,9 @@ public class EditTextCell extends FrameLayout implements Theme.Colorable {
         super.onDraw(canvas);
         if (needDivider) {
             canvas.drawLine(
-                    LocaleController.isRTL ? 0 : dp(22),
+                    LocaleController.isRTL ? 0 : dp(org.telegram.messenger.mod.ModTheme.side(22)),
                     getMeasuredHeight() - 1,
-                    getMeasuredWidth() - (LocaleController.isRTL ? dp(22) : 0),
+                    getMeasuredWidth() - (LocaleController.isRTL ? dp(org.telegram.messenger.mod.ModTheme.side(22)) : 0),
                     getMeasuredHeight() - 1,
                     Theme.dividerPaint
             );

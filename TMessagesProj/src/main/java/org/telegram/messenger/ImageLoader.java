@@ -2509,30 +2509,10 @@ public class ImageLoader {
 
                 FileLog.d("external storage = " + path);
 
+                // safegram: downloaded media stays in app-private storage (not readable over USB or by other apps,
+                // removed by wipe and panic); nothing goes to the shared Android/media folder either
                 File publicMediaDir = null;
-                if (Build.VERSION.SDK_INT >= 30) {
-                    File newPath;
-                    try {
-                        if (ApplicationLoader.applicationContext.getExternalMediaDirs().length > 0) {
-                            publicMediaDir = getPublicStorageDir();
-                            publicMediaDir = new File(publicMediaDir, "Telegram");
-                            publicMediaDir.mkdirs();
-                        }
-                    } catch (Exception e) {
-                        FileLog.e(e);
-                    }
-                    newPath = ApplicationLoader.applicationContext.getExternalFilesDir(null);
-                    telegramPath = new File(newPath, "Telegram");
-                } else {
-                    boolean isSdCard = !TextUtils.isEmpty(SharedConfig.storageCacheDir) && path.getAbsolutePath().startsWith(SharedConfig.storageCacheDir);
-                    if (!isSdCard) {
-                        if (!(path.exists() ? path.isDirectory() : path.mkdirs()) || !path.canWrite()) {
-                            FileLog.d("can't write to this directory = " + path + " use files dir");
-                            path = ApplicationLoader.applicationContext.getExternalFilesDir(null);
-                        }
-                    }
-                    telegramPath = new File(path, "Telegram");
-                }
+                telegramPath = new File(ApplicationLoader.applicationContext.getFilesDir(), "Telegram");
                 telegramPath.mkdirs();
 
                 if (!telegramPath.isDirectory()) {

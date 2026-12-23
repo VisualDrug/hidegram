@@ -4,4 +4,8 @@
     <files-path name="logs" path="/logs/"/>
     <files-path name="cache" path="/cache/"/>
     <root-path name="external_files" path="/storage/" />
+    <!-- safegram: downloaded media and the media cache now live in app-private storage
+         (ImageLoader.createMediaPaths, AndroidUtilities.getCacheDir); without these, opening a file fails -->
+    <files-path name="tg_media" path="Telegram/" />
+    <cache-path name="tg_cache" path="." />
 </paths>

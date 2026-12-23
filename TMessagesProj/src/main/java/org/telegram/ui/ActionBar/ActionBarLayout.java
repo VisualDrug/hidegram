@@ -2061,6 +2061,21 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     @Override
     public boolean presentFragment(NavigationParams params) {
         BaseFragment fragment = params.fragment;
+        // tgmod: a locked chat opens only after the account password
+        if (fragment != null) {
+            final int account = fragment.getCurrentAccount();
+            final long did = org.telegram.messenger.mod.ChatPrivacy.dialogIdOfFragment(fragment);
+            if (org.telegram.messenger.mod.ChatPrivacy.needsUnlock(account, did)) {
+                if (params.preview) {
+                    return false; // no peek preview of a locked chat
+                }
+                org.telegram.messenger.mod.ModUi.askCurrentPassword(getContext(), account, "Locked chat", () -> {
+                    org.telegram.messenger.mod.ChatPrivacy.markUnlocked(account, did);
+                    presentFragment(params);
+                });
+                return false;
+            }
+        }
         boolean removeLast = params.removeLast;
         boolean forceWithoutAnimation = params.noAnimation;
         boolean check = params.checkPresentFromDelegate;

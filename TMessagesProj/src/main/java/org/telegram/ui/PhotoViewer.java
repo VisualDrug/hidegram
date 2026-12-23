@@ -9709,6 +9709,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoPlayerSeekbarView = new View(containerView.getContext()) {
             @Override
             protected void onDraw(Canvas canvas) {
+                videoPlayerSeekbar.setPlaying(isPlaying && getAlpha() > 0); // hidegram
                 videoPlayerSeekbar.draw(canvas, this);
             }
         };
@@ -22218,6 +22219,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void drawCaptionBlur(Canvas canvas, BlurringShader.StoryBlurDrawer drawer, int bgColor, int overlayColor, boolean clip, boolean allowTransparent, boolean allowCrossfade, boolean glass) {
+        if (bgColor != 0 && Color.red(bgColor) <= 0x30 && org.telegram.messenger.mod.ModTheme.isMd3()) {
+            // safegram: caption and input panels are a flat MD3 dark surface, no blur
+            canvas.drawColor(ColorUtils.setAlphaComponent(org.telegram.messenger.mod.Md3Palette.role(true, org.telegram.messenger.mod.Md3Palette.ROLE_SURFACE_CONTAINER_HIGH), Color.alpha(bgColor)));
+            return;
+        }
         if (BLUR_RENDERNODE()) {
             final RenderNode renderNode = getRenderNodeColorMatrix(drawer.colorMatrix, glass);
             final int mBgColor = AndroidUtilities.applyColorMatrix(bgColor, drawer.colorMatrix);

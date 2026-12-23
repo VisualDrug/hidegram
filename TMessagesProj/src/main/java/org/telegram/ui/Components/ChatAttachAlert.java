@@ -1513,6 +1513,11 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
 
     protected FrameLayout buttonsRecyclerViewWrapper;
+
+    /** safegram: surfaceContainerLow, between the page and the bar. */
+    private int md3SheetColor() {
+        return org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? ColorUtils.blendARGB(org.telegram.messenger.mod.Md3Palette.surface(), org.telegram.messenger.mod.Md3Palette.surfaceContainer(), 0.5f) : getThemedColor(Theme.key_dialogBackground);
+    }
     protected RecyclerListView buttonsRecyclerView;
 
     private LinearLayoutManager buttonsLayoutManager;
@@ -1732,7 +1737,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
         iBlur3Capture = this::captureSheetContent;
         sheetChrome = new AttachSheetChrome(shadowDrawable, backgroundPaddingTop);
-        sheetBackgroundColor = getThemedColor(Theme.key_dialogBackground);
+        sheetBackgroundColor = md3SheetColor();
 
         this.forceDarkTheme = forceDarkTheme;
         this.showingFromDialog = showingFromDialog;
@@ -2257,6 +2262,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         // over the photos of the sheet, not under a blur: the title is on glass, as the buttons
         simpleActionBar.setTitleGlass(true);
+        simpleActionBar.setSolid(0f, 0);
         simpleActionBar.setAlpha(0.0f);
         simpleActionBar.setVisibility(View.INVISIBLE);
         simpleActionBar.setMenuOverlayProvider(this::getHeaderMenuOverlay);
@@ -2507,7 +2513,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 sheetChrome.clipToBody(canvas, sheetMetrics);
                 canvas.translate(getLeft(), getTop());
                 topFadeDrawable.draw(canvas);
-                bottomFadeDrawable.draw(canvas);
+                if (!org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) { // safegram: flat MD3 bar, no fade
+                    bottomFadeDrawable.draw(canvas);
+                }
                 canvas.restore();
             }
 
@@ -2683,6 +2691,34 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         buttonsRecyclerView.setPadding(dp(11), dp(11), dp(11), dp(11));
         buttonsRecyclerView.setClipToOutline(true);
         buttonsRecyclerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(11), dp(56 / 2f)));
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            // safegram: MD3 navigation bar instead of the floating pill; same padding, so nothing moves
+            // the fill goes on below the view, behind the gesture bar, so no photos show again under the bar
+            buttonsRecyclerViewWrapper.setBackground(new android.graphics.drawable.Drawable() {
+                private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+                @Override
+                public void draw(@NonNull Canvas canvas) {
+                    paint.setColor(org.telegram.messenger.mod.Md3Palette.surfaceContainer());
+                    canvas.drawRoundRect(getBounds().left, getBounds().top + dp(7), getBounds().right, getBounds().bottom + dp(160), dp(28), dp(28), paint);
+                }
+
+                @Override
+                public void setAlpha(int alpha) {
+                }
+
+                @Override
+                public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+                }
+
+                @Override
+                public int getOpacity() {
+                    return android.graphics.PixelFormat.TRANSLUCENT;
+                }
+            });
+            buttonsRecyclerViewWrapper.setPadding(dp(7), dp(7), dp(7), dp(7));
+            buttonsRecyclerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(11), 0));
+        }
 
         buttonsRecyclerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         buttonsRecyclerViewWrapper.addView(buttonsRecyclerView, LayoutHelper.createFrameMatchParent());
@@ -4896,7 +4932,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (applyActionBar && header != null && header.isAvailable()) {
             isGray *= (1f - header.getAlpha());
         }
-        return ColorUtils.blendARGB(getThemedColor(Theme.key_dialogBackground), getThemedColor(isDark ? Theme.key_windowBackgroundGray : Theme.key_dialogBackgroundGray), isGray);
+        return ColorUtils.blendARGB(md3SheetColor(), getThemedColor(isDark ? Theme.key_windowBackgroundGray : Theme.key_dialogBackgroundGray), isGray);
     }
 
     private int getActionBarDrawableColor() {
@@ -7318,6 +7354,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (simpleActionBar == null) {
             return;
         }
+        simpleActionBar.setSolid(m.pin, m.backgroundColor); // safegram: over the half open sheet it hid the rounded corners
         simpleActionBar.setTranslationY(m.headerRowTop - m.insetTop);
         final View back = simpleActionBar.getBackButton();
         if (back != null) {
@@ -8234,7 +8271,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     private boolean shownAiButton;
     private void showAiButton(boolean show_) {
-        final boolean show = show_ && (baseFragment instanceof ChatActivity && !((ChatActivity) baseFragment).isSecretChat());
+        final boolean show = show_ && !org.telegram.messenger.mod.ModFeatures.aiDisabled() /* safegram */ && (baseFragment instanceof ChatActivity && !((ChatActivity) baseFragment).isSecretChat());
 
         if (shownAiButton == show) return;
         if (show) {

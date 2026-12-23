@@ -120,6 +120,7 @@ public class StoriesUtilities {
     };
 
     public static void drawAvatarWithStory(long dialogId, Canvas canvas, ImageReceiver avatarImage, boolean hasStories, AvatarStoryParams params) {
+        if (org.telegram.messenger.mod.ModFeatures.storiesHidden()) hasStories = false; // safegram: no story rings
         StoriesController storiesController = MessagesController.getInstance(UserConfig.selectedAccount).getStoriesController();
         boolean animated = params.animate;
         if (params.dialogId != dialogId) {
@@ -557,7 +558,7 @@ public class StoriesUtilities {
     }
 
     public static int getPredictiveUnreadState(StoriesController storiesController, long dialogId) {
-        if (dialogId == 0) {
+        if (dialogId == 0 || org.telegram.messenger.mod.ModFeatures.storiesHidden()) { // safegram
             return STATE_EMPTY;
         }
         if (dialogId > 0) {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tgmod: fallback for Android < 8, where adaptive icons are not supported -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/tgmod_disguise_background" />
+    <item android:drawable="@drawable/tgmod_disguise_foreground" />
+</layer-list>

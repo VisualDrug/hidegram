@@ -266,6 +266,61 @@ public class Switch extends View implements Theme.Colorable {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         attachedToWindow = true;
+        // safegram: the MD3 switch is taller than the slot most cells give it
+        if (org.telegram.messenger.mod.ModTheme.isMd3() && getParent() instanceof android.view.ViewGroup) {
+            ((android.view.ViewGroup) getParent()).setClipChildren(false);
+        }
+    }
+
+    private android.graphics.Paint md3Stroke;
+
+    /**
+     * safegram: Material 3 switch — 44x26dp track; off: outlined track with a small outline-colored
+     * handle, on: primary track with a large onPrimary handle. Only on the safegram theme.
+     */
+    private boolean drawMd3(Canvas canvas) {
+        if (overrideColorProgress != 0 || drawIconType != 0 || iconDrawable != null
+                || !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            return false;
+        }
+        final float p = progress;
+        final float w = AndroidUtilities.dpf2(44), h = AndroidUtilities.dpf2(26);
+        // the track is wider than the 37dp view: it ends where the view ends, on the line of the values in other rows
+        final float left = org.telegram.messenger.LocaleController.isRTL ? 0 : getMeasuredWidth() - w, top = (getMeasuredHeight() - h) / 2f;
+        final int primary = org.telegram.messenger.mod.Md3Palette.primary();
+        final int onPrimary = org.telegram.messenger.mod.Md3Palette.onPrimary();
+        final int outline = org.telegram.messenger.mod.Md3Palette.outline();
+        final int highest = org.telegram.messenger.mod.Md3Palette.surfaceContainerHighest();
+        int alpha = isEnabled() ? 255 : 97;
+
+        rectF.set(left, top, left + w, top + h);
+        paint.setColor(androidx.core.graphics.ColorUtils.blendARGB(highest, primary, p));
+        paint.setAlpha(alpha);
+        canvas.drawRoundRect(rectF, h / 2f, h / 2f, paint);
+        if (p < 1f) {
+            if (md3Stroke == null) {
+                md3Stroke = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                md3Stroke.setStyle(android.graphics.Paint.Style.STROKE);
+            }
+            float sw = AndroidUtilities.dpf2(2);
+            md3Stroke.setStrokeWidth(sw);
+            md3Stroke.setColor(outline);
+            md3Stroke.setAlpha((int) (alpha * (1f - p)));
+            rectF.inset(sw / 2f, sw / 2f);
+            canvas.drawRoundRect(rectF, (h - sw) / 2f, (h - sw) / 2f, md3Stroke);
+        }
+        float radius = AndroidUtilities.dpf2(8) + AndroidUtilities.dpf2(3) * p;
+        float cx = left + h / 2f + (w - h) * p;
+        float cy = top + h / 2f;
+        paint.setColor(androidx.core.graphics.ColorUtils.blendARGB(outline, onPrimary, p));
+        paint.setAlpha(alpha);
+        canvas.drawCircle(cx, cy, radius, paint);
+        if (rippleDrawable != null) {
+            int r = AndroidUtilities.dp(20);
+            rippleDrawable.setBounds((int) cx - r, (int) cy - r, (int) cx + r, (int) cy + r);
+            rippleDrawable.draw(canvas);
+        }
+        return true;
     }
 
     @Override
@@ -286,6 +341,10 @@ public class Switch extends View implements Theme.Colorable {
         if (checked != isChecked) {
             isChecked = checked;
             if (attachedToWindow && animated) {
+                try {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); // safegram
+                } catch (Exception ignore) {
+                }
                 animateToCheckedState(checked);
             } else {
                 cancelCheckAnimator();
@@ -379,6 +438,9 @@ public class Switch extends View implements Theme.Colorable {
     @Override
     protected void onDraw(Canvas canvas) {
         if (getVisibility() != VISIBLE) {
+            return;
+        }
+        if (drawMd3(canvas)) {
             return;
         }
 

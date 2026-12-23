@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">hidegram</string>
+    <string name="AppNameBeta">hidegram</string>
     <string name="LanguageName">Русский</string>
     <string name="English">Английский</string>
     <string name="LanguageNameInEnglish">Russian</string>
@@ -209,18 +209,6 @@
     <string name="CheckYourNewEmailSubtitle">Введите код, который пришёл на указанный Вами адрес %1$s.</string>
     <string name="LoginOrSingInWithGoogle">или</string>
     <!--Intro view-->
-    <string name="Page1Title">Telegram</string>
-    <string name="Page2Title">Быстрый</string>
-    <string name="Page3Title">Бесплатный</string>
-    <string name="Page4Title">Безопасный</string>
-    <string name="Page5Title">Мощный</string>
-    <string name="Page6Title">Облачный</string>
-    <string name="Page1Message">Самый **быстрый** мессенджер в мире.\n**Бесплатный** и **безопасный**.</string>
-    <string name="Page2Message">**Telegram** доставляет сообщения быстрее\nлюбого другого приложения.</string>
-    <string name="Page3Message">**Telegram** предоставляет бесплатное безлимитное облачное хранилище для чатов и медиа.\n</string>
-    <string name="Page4Message">**Telegram** защищает Вашу переписку от злоумышленников.</string>
-    <string name="Page5Message">**Telegram** не ограничивает размер\n Ваших медиафайлов и чатов.</string>
-    <string name="Page6Message">В **Telegram** можно переписываться с любого количества устройств.</string>
     <string name="StartMessaging">Начать общение</string>
     <!--date formatters-->
     <string name="formatterBoostExpired">dd MMM yyyy</string>
@@ -263,4 +251,17 @@
     <string name="RemindTodayAt">\'Отправить сегодня в\' HH:mm</string>
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
+    <string name="SafegramContactsTitle">Доступ к контактам</string>
+    <string name="SafegramContactsAlert">**hidegram** нужен доступ к контактам, чтобы вы могли общаться с друзьями на всех своих устройствах. Контакты будут постоянно синхронизироваться с надёжно зашифрованными облачными серверами Telegram.</string>
+    <string name="SafegramPrivacyInfo">Последний вход, устройства, блокировки</string>
+    <string name="HidegramIntro1Title">hidegram</string>
+    <string name="HidegramIntro1Text">Неофициальный клиент Telegram,\nв котором главное приватность.</string>
+    <string name="HidegramIntro2Title">Пароль на каждый аккаунт</string>
+    <string name="HidegramIntro2Text">Аккаунт с паролем откроется только по нему. Его можно и совсем скрыть из списка.</string>
+    <string name="HidegramIntro3Title">Тревожный пароль</string>
+    <string name="HidegramIntro3Text">Выглядит как обычный вход, но выходит из всех аккаунтов с паролем и стирает кэш медиа.</string>
+    <string name="HidegramIntro4Title">Режим призрака</string>
+    <string name="HidegramIntro4Text">Можно читать без отметки о прочтении и не показывать «в сети» и «печатает…».</string>
+    <string name="HidegramIntro5Title">Без рекламы</string>
+    <string name="HidegramIntro5Text">Рекламные сообщения скрыты, а из фото, отправленных файлом, удаляются место съёмки и данные камеры.</string>
 </resources>

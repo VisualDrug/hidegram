@@ -30,7 +30,10 @@ public class RadioColorCell extends FrameLayout {
     private RadioButton radioButton;
     private final Theme.ResourcesProvider resourcesProvider;
 
-    public int heightDp = 50;
+    /** safegram: MD3 dialog list row: 56dp, the label 16dp after the radio. */
+    private final boolean md3Row = org.telegram.messenger.mod.ModTheme.isMd3();
+
+    public int heightDp = md3Row ? 56 : 50;
 
     public RadioColorCell(Context context) {
         this(context, null);
@@ -43,7 +46,7 @@ public class RadioColorCell extends FrameLayout {
         radioButton = new RadioButton(context);
         radioButton.setSize(AndroidUtilities.dp(20));
         ThemeBind.radioColors(radioButton, Theme.key_dialogRadioBackground, Theme.key_dialogRadioBackgroundChecked, resourcesProvider);
-        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : 18), 14, (LocaleController.isRTL ? 18 : 0), 0));
+        addView(radioButton, LayoutHelper.createFrame(22, 22, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 0 : md3Row ? 19 : 18), md3Row ? 17 : 14, (LocaleController.isRTL ? md3Row ? 19 : 18 : 0), 0));
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, Theme.key_dialogTextBlack, resourcesProvider);
@@ -52,14 +55,14 @@ public class RadioColorCell extends FrameLayout {
         textView.setMaxLines(1);
         textView.setSingleLine(true);
         textView.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
-        addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 21 : 51), 13, (LocaleController.isRTL ? 51 : 21), 0));
+        addView(textView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? org.telegram.messenger.mod.ModTheme.side(21) : (md3Row ? 56 : 51)), md3Row ? 16 : 13, (LocaleController.isRTL ? (md3Row ? 56 : 51) : org.telegram.messenger.mod.ModTheme.side(21)), 0));
 
         text2View = new TextView(context);
         ThemeBind.textColor(text2View, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
         text2View.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         text2View.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         text2View.setVisibility(View.GONE);
-        addView(text2View, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? 21 : 51), 13 + 16 + 8, (LocaleController.isRTL ? 51 : 21), 0));
+        addView(text2View, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, (LocaleController.isRTL ? org.telegram.messenger.mod.ModTheme.side(21) : (md3Row ? 56 : 51)), (md3Row ? 16 : 13) + 16 + 8, (LocaleController.isRTL ? (md3Row ? 56 : 51) : org.telegram.messenger.mod.ModTheme.side(21)), 0));
     }
 
     @Override

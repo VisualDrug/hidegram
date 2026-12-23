@@ -259,13 +259,18 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
         };
 
-        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        // safegram: on the MD3 main tab the QR code is a menu item, the title starts at the left
+        final boolean md3Tab = hasMainTabs && org.telegram.messenger.mod.ModTheme.isMd3(resourceProvider);
+        simpleActionBar.setBackButtonImage(md3Tab ? 0 : R.drawable.ic_ab_back);
         leftButtonIsBack = true; // the view may be rebuilt (theme, language): checkUi_menuItems swaps it to QR again
         simpleActionBar.setTitle(getString(R.string.Settings));
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourceProvider)) {
+            simpleActionBar.setLargeTitle(0);
+        }
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
-                if (id == -1) {
+                if (id == -1 || id == 3) {
                     if (hasMainTabs) {
                         // no back on the main tab: the left button opens the QR code (with the search open, the action bar closes it instead)
                         final Bundle args = new Bundle();
@@ -283,6 +288,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         simpleActionBar.setBackground(null);
 
         final SimpleActionBarMenu menu = simpleActionBar.createMenu();
+        if (md3Tab) {
+            menu.addItem(3, R.drawable.outline_header_qr_24, resourceProvider).setContentDescription(getString(R.string.QrCode));
+        }
         searchItem = menu.addItem(0, R.drawable.outline_header_search, resourceProvider).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
 
             @Override
@@ -331,6 +339,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 updateActionBarVisible();
                 updateAvatarHide();
+                if (org.telegram.messenger.mod.ModTheme.isMd3(resourceProvider)) {
+                    simpleActionBar.setLargeTitle(recyclerView.computeVerticalScrollOffset() / (float) dp(64));
+                }
                 if (listView.scrollingByUser) {
                     AndroidUtilities.hideKeyboard(fragmentView);
                 }
@@ -439,6 +450,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         cameraButton.setPivotX(0);
         cameraButton.setPivotY(0);
         contentView.addView(cameraButton, contentView.indexOfChild(avatarGooey) + 1, LayoutHelper.createFrame(34, 34, Gravity.LEFT | Gravity.TOP));
+        // safegram: the profile block is gone (avatar, name, phone, username); the profile opens from the chat list header
+        avatarGooey.setVisibility(View.GONE);
+        cameraButton.setVisibility(View.GONE);
 
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
@@ -463,6 +477,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         ThemeBind.selectorBackground(versionView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
         versionView.setOnClickListener(v -> {
             versionViewPressCount++;
+            if (true) { // safegram: no debug menu
+                return;
+            }
             if (versionViewPressCount < 2 && !BuildVars.DEBUG_PRIVATE_VERSION) {
                 try {
                     Toast.makeText(getParentActivity(), getString(R.string.DebugMenuLongPress), Toast.LENGTH_SHORT).show();
@@ -483,7 +500,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         updateColors();
         checkUi_menuItems();
 
-        simpleActionBar.setBackground(null);
         updateActionBarFadeHeight(mSystemInsets.top);
         updateActionBarVisible(true, false);
 
@@ -537,7 +553,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         subtitleView.setText(sb);
 
-        versionView.setText(getVersionName());
+        versionView.setText(getVersionName() + "\nUnofficial client"); // safegram: GPL notice, not affiliated with Telegram
     }
 
 
@@ -547,6 +563,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         searchItem.updateColor();
+        // safegram: a plain solid MD3 header
+        simpleActionBar.setBackgroundColor(org.telegram.messenger.mod.Md3Palette.surface());
+        if (actionBarFadeView != null) {
+            actionBarFadeView.setVisibility(View.GONE);
+        }
 
         final int navigationBarColor = getThemedColor(Theme.key_windowBackgroundWhite);
         if (navigationBar.getBackground() == null || navigationBarColor != lastNavigationBarColor) {
@@ -572,18 +593,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         updateActionBarVisible(false, true);
     }
     private void updateActionBarVisible(boolean force, boolean animated) {
-        final boolean visible;
-        if (searchItem.isSearchFieldVisible2()) {
-            visible = true;
-        } else if (listView.getChildCount() > 0) {
-            final View firstChild = listView.getChildAt(0);
-            visible = (
-                listView.getChildAdapterPosition(firstChild) > 0 ||
-                firstChild.getY() + firstChild.getHeight() < simpleActionBar.getHeight()
-            );
-        } else {
-            visible = false;
-        }
+        final boolean visible = true; // safegram: the "Settings" title is always shown, there is no profile block to scroll past
         if (actionBarVisible == visible && !force) return;
 
         actionBarVisible = visible;
@@ -720,11 +730,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
 
-        items.add(UItem.asCustomShadow(topView, 200 - 12));
+        items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight())); // safegram: no profile block, the list starts under the header
 
         accountNumbers.clear();
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
+            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a && !org.telegram.messenger.mod.AccountLock.isHidden(a)) {
                 accountNumbers.add(a);
             }
         }
@@ -794,12 +804,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
+        // safegram: the mod settings open by long press on the Settings tab
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
-        items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));
+        items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SafegramPrivacyInfo)));
+        items.add(UItem.asShadow(null)); // safegram: smaller groups
         items.add(SettingCell.Factory.of(5, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_sounds, getString(R.string.SettingsNotifications), getString(R.string.SettingsNotificationsInfo)));
         items.add(SettingCell.Factory.of(6, IconBackgroundColors.BLUE_DEEP.top, IconBackgroundColors.BLUE_DEEP.bottom, R.drawable.settings_data, getString(R.string.SettingsData), getString(R.string.SettingsDataInfo)));
         items.add(SettingCell.Factory.of(7, IconBackgroundColors.BLUE_ALT.top, IconBackgroundColors.BLUE_ALT.bottom, R.drawable.settings_folders, getString(R.string.SettingsFolders), getString(R.string.SettingsFoldersInfo)));
+        items.add(UItem.asShadow(null)); // safegram: smaller groups
         items.add(SettingCell.Factory.of(8, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_devices, getString(R.string.SettingsDevices), getString(R.string.SettingsDevicesInfo)));
         items.add(SettingCell.Factory.of(9, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_power, getString(R.string.SettingsPowerSaving), getString(R.string.SettingsPowerSavingInfo)));
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
@@ -811,12 +824,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
         }
 
-        if (!getMessagesController().premiumFeaturesBlocked()) {
+        if (false && !getMessagesController().premiumFeaturesBlocked()) { // tgmod: no promo
             items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
         }
         if (getMessagesController().starsPurchaseAvailable()) {
             StarsController c = StarsController.getInstance(currentAccount);
             long balance = c.getBalance().amount;
+            if (c.balanceAvailable() && balance > 0) // tgmod: Stars only when there is a balance
             items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
         }
         final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
@@ -825,10 +839,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
         }
 
-        if (!getMessagesController().premiumFeaturesBlocked()) {
+        if (false && !getMessagesController().premiumFeaturesBlocked()) { // tgmod: no promo
             items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
         }
-        if (!getMessagesController().premiumPurchaseBlocked()) {
+        if (false && !getMessagesController().premiumPurchaseBlocked()) { // tgmod: no promo
             items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
         }
         if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW)
@@ -837,7 +851,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
         items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
         items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
-        items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
+        if (false) items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
         items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
 
         if (BuildVars.LOGS_ENABLED || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -907,6 +921,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
         switch (item.id) {
+            case 777:
+                presentSettingFragment(new ModSettingsActivity());
+                break;
             case 1:
                 presentSettingFragment(new UserInfoActivity());
                 break;
@@ -1034,7 +1051,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     }
                     break;
             }
-            return formatString(R.string.TelegramVersion, String.format(Locale.US, "v%s (%d)\n%s", pInfo.versionName, code, abi));
+            return String.format(Locale.US, "hidegram v%s (%d)\n%s", pInfo.versionName, code, abi); // safegram: own name, not "Telegram for Android"
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -1255,6 +1272,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     public static class SettingCell extends LinearLayout implements Theme.Colorable {
+        private int md3Group;
 
         private final Theme.ResourcesProvider resourcesProvider;
         private final Background iconBackground;
@@ -1298,14 +1316,25 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             valueView = new TextView(context);
             valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider);
+            if (md3) {
+                titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, org.telegram.messenger.mod.Md3Shape.SETTING_TITLE);
+                subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, org.telegram.messenger.mod.Md3Shape.SETTING_SUBTITLE);
+                valueView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, org.telegram.messenger.mod.Md3Shape.SETTING_VALUE);
+                ((LinearLayout.LayoutParams) subtitleView.getLayoutParams()).topMargin = dp(2);
+            }
+            final int iconSize = md3 && !mini ? org.telegram.messenger.mod.Md3Shape.SETTING_ICON : 28;
+            final int iconMargin = mini ? 9 : md3 ? 16 : 18;
+            final int textMargin = mini ? 12 : md3 ? 16 : 18;
+            final int endMargin = md3 ? 16 : 20;
             if (LocaleController.isRTL) {
-                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 20, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, 20, 0, mini ? 12 : 18, 0));
-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, mini ? 9 : 18, 0));
+                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, endMargin, 0, 0, 0));
+                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, endMargin, 0, textMargin, 0));
+                addView(iconLayout, LayoutHelper.createLinear(iconSize, iconSize, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, iconMargin, 0));
             } else {
-                addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.LEFT, mini ? 9 : 18, 0, 0, 0));
-                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  mini ? 12 : 18, 0, 20, 0));
-                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, 20, 0));
+                addView(iconLayout, LayoutHelper.createLinear(iconSize, iconSize, Gravity.CENTER_VERTICAL | Gravity.LEFT, iconMargin, 0, 0, 0));
+                addView(textLayout, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL,  textMargin, 0, endMargin, 0));
+                addView(valueView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 0, 0, endMargin, 0));
             }
             updateColors();
         }
@@ -1316,6 +1345,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
             valueView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
             iconBackground.setDrawBorder(hasBackground && (resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark()));
+            if (hasBackground && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+                // safegram: MD3 tonal icon — onSecondaryContainer glyph on a secondaryContainer circle
+                iconView.setColorFilter(new android.graphics.PorterDuffColorFilter(md3IconColor(md3Group, false), android.graphics.PorterDuff.Mode.SRC_IN));
+            } else {
+                iconView.clearColorFilter();
+            }
         }
         @Override
         public void addColorKeys(HashSet<Integer> colors) {
@@ -1334,10 +1369,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         ) {
             hasBackground = iconColorTop != 0 || iconColorBottom != 0;
             iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);
-            titleView.setTranslationX(icon == 0 ? dp(2) : 0);
-            subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);
+            titleView.setTranslationX(icon == 0 && !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? dp(2) : 0);
+            subtitleView.setTranslationX(icon == 0 && !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? dp(2) : 0);
 
             iconBackground.setColor(iconColorTop, iconColorBottom);
+            iconBackground.md3Group = md3Group;
             iconView.setImageResource(icon);
             titleView.setText(title);
             subtitleView.setVisibility((twoLines = !TextUtils.isEmpty(subtitle)) ? View.VISIBLE : View.GONE);
@@ -1355,8 +1391,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : twoLines ? 60 : 50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(dp(mini ? 44 : org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)
+                    ? (twoLines ? org.telegram.messenger.mod.Md3Shape.SETTING_ROW_TWO_LINES : org.telegram.messenger.mod.Md3Shape.SETTING_ROW) : twoLines ? 60 : 50), MeasureSpec.EXACTLY)
             );
+        }
+
+        /** safegram: settings rows of one group share a container: 0 primary, 1 secondary, 2 tertiary. */
+        private static int md3Group(int id) {
+            return id >= 5 && id <= 7 || id >= 17 && id <= 23 ? 1 : id >= 8 && id <= 16 ? 2 : 0;
+        }
+
+        private static int md3IconColor(int group, boolean container) {
+            final int role = group == 1 ? org.telegram.messenger.mod.Md3Palette.ROLE_SECONDARY_CONTAINER
+                    : group == 2 ? org.telegram.messenger.mod.Md3Palette.ROLE_TERTIARY_CONTAINER
+                    : org.telegram.messenger.mod.Md3Palette.ROLE_PRIMARY_CONTAINER;
+            // the on-container role follows its container in the palette
+            return org.telegram.messenger.mod.Md3Palette.role(!org.telegram.messenger.mod.Md3Palette.isLight(), container ? role : role + 1);
         }
 
         public static class Background extends Drawable {
@@ -1376,6 +1426,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 paint.setShader(gradient);
             }
 
+            private Paint md3Paint;
+            private int md3Group;
             private boolean border;
             public void setDrawBorder(boolean drawBorder) {
                 this.border = drawBorder;
@@ -1383,6 +1435,16 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void draw(@NonNull Canvas canvas) {
+                if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+                    // safegram: MD3 tonal circle instead of the gradient tile
+                    if (md3Paint == null) {
+                        md3Paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    }
+                    md3Paint.setColor(md3IconColor(md3Group, true));
+                    android.graphics.Rect b = getBounds();
+                    canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), Math.min(b.width(), b.height()) / 2f, md3Paint);
+                    return;
+                }
                 final float r = dp(10);
                 AndroidUtilities.rectTmp.set(getBounds());
                 matrix.reset();
@@ -1421,6 +1483,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
                 int iconColorTop    = (int) item.longValue;
                 int iconColorBottom = (int) (item.longValue >>> 32);
+                ((SettingCell) view).md3Group = SettingCell.md3Group(item.id);
                 ((SettingCell) view).set(
                     iconColorTop, iconColorBottom, item.iconResId,
                     item.text,
@@ -1739,7 +1802,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final boolean back = simpleActionBar.isSearchFieldVisible();
         if (back != leftButtonIsBack) {
             leftButtonIsBack = back;
-            simpleActionBar.setBackButtonImageAnimated(back ? R.drawable.ic_ab_back : R.drawable.outline_header_qr_24);
+            if (org.telegram.messenger.mod.ModTheme.isMd3(resourceProvider)) {
+                simpleActionBar.setBackButtonImage(back ? R.drawable.ic_ab_back : 0);
+            } else {
+                simpleActionBar.setBackButtonImageAnimated(back ? R.drawable.ic_ab_back : R.drawable.outline_header_qr_24);
+            }
             simpleActionBar.setBackButtonContentDescription(getString(back ? R.string.AccDescrGoBack : R.string.QrCode));
         }
     }

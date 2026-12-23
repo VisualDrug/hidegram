@@ -126,8 +126,9 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
     private BlurredBackgroundDrawable backgroundDrawable;
     public void setBlurredBackgroundDrawable(BlurredBackgroundDrawable drawable) {
         backgroundDrawable = drawable;
-        backgroundDrawable.setPadding(dp(CLICK_ZONE_MARGIN));
-        backgroundDrawable.setRadius(dp(BUTTON_SIZE / 2f));
+        final boolean md3 = org.telegram.messenger.mod.ModTheme.isMd3(); // safegram: a 40dp button
+        backgroundDrawable.setPadding(dp(CLICK_ZONE_MARGIN + (md3 ? 2 : 0)));
+        backgroundDrawable.setRadius(dp(md3 ? 20 : BUTTON_SIZE / 2f));
     }
 
     public void showLoading(boolean loading, boolean animated) {

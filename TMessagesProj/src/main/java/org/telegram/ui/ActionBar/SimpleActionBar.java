@@ -100,6 +100,19 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     private boolean actionModeVisible;
 
+    private android.graphics.Paint solidPaint;
+    private float solidAlpha = 1f;
+    private int solidColor;
+
+    /** safegram: how much of the solid MD3 bar is drawn, and its color (0: the page's); a sheet not at the top has none. */
+    public void setSolid(float alpha, int color) {
+        if (solidAlpha != alpha || solidColor != color) {
+            solidAlpha = alpha;
+            solidColor = color;
+            invalidate();
+        }
+    }
+
     private BlurredBackgroundDrawable glassBack;
     private BlurredBackgroundDrawable glassMenu;
     private BlurredBackgroundDrawable glassDone;
@@ -510,7 +523,18 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
         final int p = dp(6);
 
-        if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
+        // safegram: MD3 top app bar — a solid surface instead of the glass pills
+        final boolean solid = buttonsGlassColorProvider == null && org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider); // not over a profile's header
+        if (solid) {
+            if (solidPaint == null) {
+                solidPaint = new android.graphics.Paint();
+            }
+            // follows the title: transparent over the header picture (own profile in Settings), solid once collapsed
+            solidPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(solidColor != 0 ? solidColor : org.telegram.messenger.mod.Md3Palette.surface(), Math.round(255 * solidAlpha * Math.max(0f, Math.min(1f, titlesAlpha)))));
+            canvas.drawRect(0, 0, getWidth(), getHeight(), solidPaint);
+        }
+
+        if (!solid && glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
@@ -518,7 +542,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassBack.draw(canvas);
         }
 
-        if (glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
+        if (!solid && glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
             // the scaled button around its pivot (the centre, or the corner it keeps when compact)
             final float cx = getScaledCenter(doneButton.getX(), doneButton.getWidth(), doneButton.getPivotX(), doneButton.getScaleX()), cy = getScaledCenter(doneButton.getY(), doneButton.getHeight(), doneButton.getPivotY(), doneButton.getScaleY());
             final float hw = doneButton.getWidth() / 2f * doneButton.getScaleX(), hh = doneButton.getHeight() / 2f * doneButton.getScaleY();
@@ -530,7 +554,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         // the glass is under a title with a menu: the shown one while it can be tapped, and one fading out with it; when
         // both have it, one pill goes from the old title's width to the new one's
         final float clickable = titleGlassAlpha.set(titleLayout.onClick != null && titleLayout.viewArrows[0] == TITLE_ARROW_MENU);
-        if (glassTitle != null) {
+        if (!solid && glassTitle != null) {
             final float layoutAlpha = titleLayout.getVisibility() == VISIBLE ? titleLayout.getAlpha() : 0;
             float weight = 0, left = 0, right = 0;
             for (int i = 0; i < 2; i++) {
@@ -556,7 +580,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
         }
 
-        if (glassMenu != null) {
+        if (!solid && glassMenu != null) {
             final float alpha = computeMenuPill(menuPillRect);
             // a menu growing out of the pill takes over its glass
             final boolean pillInOverlay = isMenuPillInOverlay();
@@ -572,7 +596,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
         }
 
-        if (glassSearchClose != null && computeSearchCloseGlass(searchCloseRect)) {
+        if (!solid && glassSearchClose != null && computeSearchCloseGlass(searchCloseRect)) {
             glassSearchClose.setBounds((int) searchCloseRect.left - p, (int) searchCloseRect.top - p, (int) searchCloseRect.right + p, (int) searchCloseRect.bottom + p);
             glassSearchClose.setAlpha(255);
             glassSearchClose.draw(canvas);
@@ -832,6 +856,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
         titleSide = Math.max(titleSide, titleMinSideInset);
         titleLayout.setSideInset(titleSide);
+        titleLayout.largeStart = hasBack ? dp(64) : dp(16);
         setMargins(titleLayout, 0, rowTop, 0);
         titleLayout.getLayoutParams().height = rowHeight;
 
@@ -1189,6 +1214,36 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private float titlesAlpha = 1f;
 
     /** Extra alpha of the title and the subtitle, multiplied by the search and action mode fade. */
+    private float largeTitle = -1;
+
+    /** safegram: MD3 large start-aligned title; {@code collapse} 0 shows it at 28dp, 1 at 22dp. */
+    public void setLargeTitle(float collapse) {
+        collapse = Math.max(0f, Math.min(1f, collapse));
+        if (collapse == largeTitle) {
+            return;
+        }
+        largeTitle = collapse;
+        for (SimpleTextView view : titleLayout.titleViews) {
+            if (view != null) {
+                applyLargeTitle(view);
+            }
+        }
+        titleLayout.requestLayout();
+    }
+
+    private void applyLargeSubtitle(SimpleTextView view) {
+        if (largeTitle >= 0) {
+            view.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        }
+    }
+
+    private void applyLargeTitle(SimpleTextView view) {
+        if (largeTitle >= 0) {
+            view.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            view.setTextSize(Math.round(28 - 6 * largeTitle));
+        }
+    }
+
     public void setTitlesAlpha(float alpha) {
         if (titlesAlpha != alpha) {
             titlesAlpha = alpha;
@@ -2171,6 +2226,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         SimpleTextView subtitleOutView;
         CharSequence subtitle;
         private int sideInset;
+        /** safegram: where a large title starts, see {@link #setLargeTitle}. */
+        int largeStart;
         Runnable onClick;
         /** The arrow of the title set next (TITLE_ARROW_*). */
         int arrow;
@@ -2262,6 +2319,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             view.setDrawablePadding(dp(4));
             view.setPadding(0, dp(8), 0, dp(8));
             view.setRightDrawableTopPadding(-dp(1));
+            applyLargeTitle(view);
             titleViews[i] = view;
             if (arrow != TITLE_ARROW_NONE) {
                 applyArrow(i);
@@ -2311,6 +2369,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             view.setGravity(Gravity.CENTER);
             view.setTextSize(14);
             view.setTextColor(subtitleColor);
+            applyLargeSubtitle(view);
             addView(view, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP));
             return view;
         }
@@ -2398,11 +2457,17 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             final int width = MeasureSpec.getSize(widthMeasureSpec);
             final int height = MeasureSpec.getSize(heightMeasureSpec);
-            final int available = Math.max(0, width - sideInset * 2);
+            final int available = Math.max(0, width - (largeTitle >= 0 ? largeStart + sideInset : sideInset * 2));
             for (SimpleTextView view : titleViews) {
                 if (view != null && view.getVisibility() != GONE) {
+                    if (largeTitle >= 0 && available > 0 && view.getText() != null) {
+                        // safegram: a long title shrinks to 20sp before it is cut
+                        final int base = Math.round(28 - 6 * largeTitle);
+                        final float text = view.getPaint().measureText(view.getText().toString()) * dp(base) / view.getPaint().getTextSize();
+                        view.setTextSize(text > available ? Math.min(base, 20) : base);
+                    }
                     view.measure(MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST),
-                        MeasureSpec.makeMeasureSpec(dp(24) + view.getPaddingTop() + view.getPaddingBottom(), MeasureSpec.AT_MOST));
+                        MeasureSpec.makeMeasureSpec(dp(largeTitle >= 0 ? 40 : 24) + view.getPaddingTop() + view.getPaddingBottom(), MeasureSpec.AT_MOST));
                 }
             }
             if (hasSubtitle()) {
@@ -2432,7 +2497,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 final int textTop = hasSubtitle
                     ? (rowHeight / 2 - view.getTextHeight()) / 2 + dp(5)
                     : (rowHeight - view.getTextHeight()) / 2;
-                final int l = (width - view.getMeasuredWidth()) / 2;
+                final int l = largeTitle >= 0 ? (LocaleController.isRTL ? width - largeStart - view.getMeasuredWidth() : largeStart) : (width - view.getMeasuredWidth()) / 2;
                 final int t = textTop - view.getPaddingTop();
                 view.layout(l, t, l + view.getMeasuredWidth(), t + view.getMeasuredHeight());
             }
@@ -2442,7 +2507,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                         continue;
                     }
                     final int textTop = rowHeight / 2 + (rowHeight / 2 - view.getTextHeight()) / 2 - dp(2);
-                    final int l = (width - view.getMeasuredWidth()) / 2;
+                    final int l = largeTitle >= 0 ? (LocaleController.isRTL ? width - largeStart - view.getMeasuredWidth() : largeStart) : (width - view.getMeasuredWidth()) / 2;
                     view.layout(l, textTop, l + view.getMeasuredWidth(), textTop + view.getTextHeight());
                 }
             }

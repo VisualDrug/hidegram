@@ -117,6 +117,9 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
 
     private int columnsCount = 3;
     private int nextSearchRate;
+    // safegram: paging goes by the last result received, which may be a filtered-out one
+    private MessageObject lastReceived;
+    private int skippedCount;
     String lastMessagesSearchString;
     String lastSearchFilterQueryString;
 
@@ -649,8 +652,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                 if (maxDate > 0) {
                     req.max_date = (int) (maxDate / 1000);
                 }
-                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && !messages.isEmpty()) {
-                    MessageObject lastMessage = messages.get(messages.size() - 1);
+                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && lastReceived != null) {
+                    MessageObject lastMessage = lastReceived;
                     req.offset_id = lastMessage.getId();
                 } else {
                     req.offset_id = 0;
@@ -675,8 +678,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                 if (maxDate > 0) {
                     req.max_date = (int) (maxDate / 1000);
                 }
-                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && !messages.isEmpty()) {
-                    MessageObject lastMessage = messages.get(messages.size() - 1);
+                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && lastReceived != null) {
+                    MessageObject lastMessage = lastReceived;
                     req.offset_id = lastMessage.getId();
                     req.offset_rate = nextSearchRate;
                     long id = MessageObject.getPeerId(lastMessage.messageOwner.peer_id);
@@ -734,12 +737,20 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                         messagesById.clear();
                         sections.clear();
                         sectionArrays.clear();
+                        lastReceived = null;
+                        skippedCount = 0;
                     }
-                    totalCount = res.count;
                     currentDataQuery = finalQuery;
                     int n = messageObjects.size();
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = messageObjects.get(i);
+                        lastReceived = messageObject;
+                        // safegram: hidden chats and not yet unlocked locked chats stay out of search
+                        if (org.telegram.messenger.mod.ChatPrivacy.isHiddenObject(currentAccount, messageObject)
+                                || org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, messageObject.getDialogId())) {
+                            skippedCount++;
+                            continue;
+                        }
                         ArrayList<MessageObject> messageObjectsByDate = sectionArrays.get(messageObject.monthKey);
                         if (messageObjectsByDate == null) {
                             messageObjectsByDate = new ArrayList<>();
@@ -754,10 +765,22 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                             PhotoViewer.getInstance().addPhoto(messageObject, photoViewerClassGuid);
                         }
                     }
-                    if (messages.size() > totalCount) {
-                        totalCount = messages.size();
+                    totalCount = Math.max(res.count - skippedCount, messages.size());
+                    boolean dialogBlocked = dialogId != 0 && (org.telegram.messenger.mod.ChatPrivacy.isHidden(currentAccount, dialogId)
+                            || org.telegram.messenger.mod.ChatPrivacy.needsUnlock(currentAccount, dialogId));
+                    endReached = n == 0 || dialogBlocked || messages.size() >= totalCount;
+                    // safegram: a page made only of filtered results must not end the list: take the next one
+                    boolean wholePageSkipped = n > 0 && !endReached;
+                    for (int i = 0; wholePageSkipped && i < n; i++) {
+                        wholePageSkipped = !messages.contains(messageObjects.get(i));
                     }
-                    endReached = messages.size() >= totalCount;
+                    if (wholePageSkipped) {
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (requestId == requestIndex) {
+                                search(currentSearchDialogId, currentSearchCommunityId, currentSearchMinDate, currentSearchMaxDate, this.currentSearchFilter, currentIncludeFolder, lastMessagesSearchString, false);
+                            }
+                        });
+                    }
 
                     if (messages.isEmpty()) {
                         if (currentSearchFilter != null) {
@@ -821,6 +844,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                         localTipChats.clear();
                         if (finalResultArray != null) {
                             localTipChats.addAll(finalResultArray);
+                            localTipChats.removeIf(o -> org.telegram.messenger.mod.ChatPrivacy.isHiddenObject(currentAccount, o));
                         }
                         if (finalQuery != null && finalQuery.length() >= 3 && (LocaleController.getString(R.string.SavedMessages).toLowerCase().startsWith(finalQuery) ||
                                 "saved messages".startsWith(finalQuery))) {

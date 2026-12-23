@@ -5615,20 +5615,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             double lat = object.messageOwner.media.geo.lat;
             double lon = object.messageOwner.media.geo._long;
             String url;
-            int provider;
-            if ((int) object.getDialogId() == 0) {
-                if (SharedConfig.mapPreviewType == 0) {
-                    provider = -1;
-                } else if (SharedConfig.mapPreviewType == 1) {
-                    provider = 4;
-                } else if (SharedConfig.mapPreviewType == 3) {
-                    provider = 1;
-                } else {
-                    provider = -1;
-                }
-            } else {
-                provider = -1;
-            }
+            final int provider = 2; // safegram: map previews only through Telegram
             if (object.messageOwner.media instanceof TLRPC.TL_messageMediaGeoLive) {
                 int photoWidth = backgroundWidth - dp(21);
                 int photoHeight = dp(195);
@@ -8791,20 +8778,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     double lat = point.lat;
                     double lon = point._long;
 
-                    int provider;
-                    if ((int) messageObject.getDialogId() == 0) {
-                        if (SharedConfig.mapPreviewType == 0) {
-                            provider = -1;
-                        } else if (SharedConfig.mapPreviewType == 1) {
-                            provider = 4;
-                        } else if (SharedConfig.mapPreviewType == 3) {
-                            provider = 1;
-                        } else {
-                            provider = -1;
-                        }
-                    } else {
-                        provider = -1;
-                    }
+                    final int provider = 2; // safegram: map previews only through Telegram
 
                     if (MessageObject.getMedia(messageObject.messageOwner) instanceof TLRPC.TL_messageMediaGeoLive) {
                         if (AndroidUtilities.isTablet()) {
@@ -8908,19 +8882,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         location.currentUrl = AndroidUtilities.formapMapUrl(currentAccount, lat, lon, (int) (photoWidth / AndroidUtilities.density), (int) (photoHeight / AndroidUtilities.density), true, 15, provider);
                         location.currentWebFile = WebFile.createWithGeoPoint(point, (int) (photoWidth / AndroidUtilities.density), (int) (photoHeight / AndroidUtilities.density), 15, Math.min(2, (int) Math.ceil(AndroidUtilities.density)));
                     }
-                    if ((int) messageObject.getDialogId() == 0) {
-                        if (SharedConfig.mapPreviewType == 0) {
-                            location.currentMapProvider = 2;
-                        } else if (SharedConfig.mapPreviewType == 1) {
-                            location.currentMapProvider = 1;
-                        } else if (SharedConfig.mapPreviewType == 3) {
-                            location.currentMapProvider = 1;
-                        } else {
-                            location.currentMapProvider = -1;
-                        }
-                    } else {
-                        location.currentMapProvider = MessagesController.getInstance(messageObject.currentAccount).mapProvider;
-                    }
+                    location.currentMapProvider = provider;
                     if (location.loadingThumb == null) {
                         SvgHelper.SvgDrawable svgThumb = DocumentObject.getSvgThumb(R.raw.map_placeholder, Theme.key_chat_outLocationIcon, (Theme.isCurrentThemeDark() ? 3 : 6) * .12f);
                         svgThumb.setAspectCenter(true);
@@ -9916,7 +9878,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (messageObject.isRoundVideo() && messageObject.isVoiceTranscriptionOpen()) {
                     photoImage.setImageCoords(0, dp(13), dp(44), dp(44));
                 } else {
-                    photoImage.setImageCoords(0, y + namesOffset + additionalTop, photoWidth, photoHeight);
+                    if (isMd3FileThumb()) {
+                        // safegram: the file thumbnail sits inside the bubble, not on its corner
+                        photoImage.setImageCoords(0, y + namesOffset + additionalTop + dp(4), dp(80), dp(80));
+                    } else {
+                        photoImage.setImageCoords(0, y + namesOffset + additionalTop, photoWidth, photoHeight);
+                    }
                 }
                 if (messageObject.hasMediaSpoilers() && SpoilerEffect2.supports()) {
                     if (mediaSpoilerEffect2 == null && attachedToWindow) {
@@ -10267,7 +10234,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 int minRad = dp(4);
                 int rad;
                 if (SharedConfig.bubbleRadius > 2) {
-                    rad = dp(SharedConfig.bubbleRadius - 2);
+                    rad = dp(org.telegram.messenger.mod.Md3Shape.bubbleRadius() - 2);
                 } else {
                     rad = dp(SharedConfig.bubbleRadius);
                 }
@@ -10328,6 +10295,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 if (currentMessageObject.type == MessageObject.TYPE_GEO && (MessageObject.getMedia(currentMessageObject) instanceof TLRPC.TL_messageMediaVenue || !locationExpired && MessageObject.getMedia(currentMessageObject) instanceof TLRPC.TL_messageMediaGeoLive)) {
                     br = bl = nearRad;
+                }
+                if (org.telegram.messenger.mod.ModTheme.isMd3() && !isCompactLayout()) {
+                    if (mediaBackground) {
+                        // safegram: media keeps the same small corner on the tail side as a text bubble
+                        if (currentMessageObject.isOutOwner()) {
+                            br = nearRad;
+                        } else {
+                            bl = nearRad;
+                        }
+                    } else if (documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT) {
+                        tl = tr = br = bl = dp(16); // file thumbnail
+                    }
                 }
                 if (documentAttachType == DOCUMENT_ATTACH_TYPE_STORY) {
                     tl = tr = br = bl = 0;
@@ -11217,6 +11196,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             seekBarWaveform.setWaveform(waveform);
         }
         useTranscribeButton = (
+            !org.telegram.messenger.mod.ModFeatures.aiDisabled() && // safegram: no transcription while AI is disabled
             currentMessageObject != null &&
             !currentMessageObject.isQuickReply() &&
             !currentMessageObject.isRepostPreview &&
@@ -12043,7 +12023,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         }
                         path.close();
                     } else {
-                        final float r = selectorDrawableMaskType[num] == 0 ? dp(6) : 0;
+                        final float r = selectorDrawableMaskType[num] == 0 ? dp(org.telegram.messenger.mod.ModTheme.isMd3() ? 12 : 6) : 0;
                         path.addRoundRect(rect, r, r, Path.Direction.CW);
                     }
                 }
@@ -12646,6 +12626,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (drawInstantViewType == 17) {
                 x += dp(10) + (instantWidth - photoImage.getImageWidth()) / 2;
             }
+            if (isMd3FileThumb()) {
+                x += dp(4);
+            }
             if (!transitionParams.imageChangeBoundsTransition || transitionParams.updatePhotoImageX) {
                 transitionParams.updatePhotoImageX = false;
                 photoImage.setImageCoords((float) x, photoImage.getImageY(), photoImage.getImageWidth(), photoImage.getImageHeight());
@@ -13145,6 +13128,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (drawPhotoImage && currentMessageObject != null && currentMessageObject.hasMediaSpoilers() && currentMessageObject.isSensitive() && (!currentMessageObject.isMediaSpoilersRevealed || mediaSpoilerRevealProgress != 0 && mediaSpoilerRevealProgress < 1)) {
                     radialProgress.iconScale *= mediaSpoilerRevealProgress;
                 }
+                radialProgress.setMd3Square(documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT);
                 drawVoiceOnce(canvas, seekBarWaveform == null ? 1f : 1f - seekBarWaveform.explosionRate, () -> radialProgress.draw(canvas));
             }
 
@@ -13372,6 +13356,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         videoRadialProgress.setColorKeys(Theme.key_chat_inLoader, Theme.key_chat_inLoaderSelected, Theme.key_chat_inMediaIcon, Theme.key_chat_inMediaIconSelected);
                         videoRadialProgress.setProgressColor(getThemedColor(isDrawSelectionBackground() ? Theme.key_chat_inFileProgressSelected : Theme.key_chat_inFileProgress));
                     }
+
+                    radialProgress.setMd3Square(documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT);
 
                     rect.set(photoImage.getImageX(), photoImage.getImageY(), photoImage.getImageX() + photoImage.getImageWidth(), photoImage.getImageY() + photoImage.getImageHeight());
 
@@ -17781,6 +17767,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @SuppressLint("WrongCall")
     private boolean drawBackgroundInternal(Canvas canvas, boolean fromParent, boolean internal) {
+        if (currentBackgroundDrawable != null && currentMessageObject != null) { // safegram: only these lose the frame
+            final int type = currentMessageObject.type;
+            currentBackgroundDrawable.md3Frameless = type == MessageObject.TYPE_PHOTO || type == MessageObject.TYPE_VIDEO
+                    || type == MessageObject.TYPE_GIF || type == MessageObject.TYPE_GEO;
+        }
         if (currentMessageObject == null) {
             return false;
         }
@@ -20277,6 +20268,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                 // draw reply background
                 leftRad = bottomRad; // line redesign
+                if (org.telegram.messenger.mod.ModTheme.isMd3()) {
+                    leftRad = rightRad = bottomRad = 12; // safegram: keeps the ripple in step with the block
+                }
                 replyLine.setLoading(loading);
                 replyLine.drawBackground(canvas, replySelectorRect, leftRad, rightRad, bottomRad, alpha, isReplyQuote, currentMessageObject.shouldDrawWithoutBackground());
 
@@ -20571,6 +20565,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             quoteHighlight = null;
             if (checkBox == null) {
                 checkBox = new CheckBoxBase(this, 21, resourcesProvider);
+                if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) { // safegram: an unchecked circle that can be seen on the chat's background
+                    checkBox.setColor(Theme.key_windowBackgroundWhiteBlueText, Theme.key_windowBackgroundWhiteGrayText, Theme.key_checkboxCheck);
+                }
                 if (attachedToWindow) {
                     checkBox.onAttachedToWindow();
                 }
@@ -23363,6 +23360,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (drawPhotoImage && currentMessageObject != null && currentMessageObject.hasMediaSpoilers() && currentMessageObject.isSensitive() && (!currentMessageObject.isMediaSpoilersRevealed || mediaSpoilerRevealProgress != 0 && mediaSpoilerRevealProgress < 1)) {
             radialProgress.iconScale *= mediaSpoilerRevealProgress;
         }
+        radialProgress.setMd3Square(documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT);
         radialProgress.draw(canvas);
 
         if (withPeriod) {
@@ -24007,6 +24005,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     public SeekBarWaveform getSeekBarWaveform() {
         return seekBarWaveform;
+    }
+
+    private boolean isMd3FileThumb() {
+        return drawPhotoImage && !hasLinkPreview && documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT && !isCompactLayout() && org.telegram.messenger.mod.ModTheme.isMd3();
     }
 
     public void setImageCoords(RectF rect) {

@@ -626,6 +626,10 @@ public class Theme {
             }
             applyCalculatedTableColors(currentColorsNoAccent, currentColors, isDarkTheme);
             applyCalculatedArticleCodeColors(currentColorsNoAccent, currentColors, isDarkTheme);
+            if (parentTheme != null && ("Day".equals(parentTheme.name) || "Night".equals(parentTheme.name))) {
+                // safegram: the accent recalculation above recolors the bubbles (e.g. white links); MD3 roles win
+                org.telegram.messenger.mod.Md3Palette.applyRoles(currentColors, "Night".equals(parentTheme.name));
+            }
 
             return !isMyMessagesGradientColorsNear;
         }
@@ -1494,7 +1498,7 @@ public class Theme {
                 }
 
                 //override default themes
-                if (isHome(themeAccent) && name.equals("Dark Blue") || name.equals("Night")) {
+                if (isHome(themeAccent) && name.equals("Dark Blue")) { // safegram: Night is the MD3 theme, bubbles come from the palette
                     themeAccent.myMessagesAccentColor = 0xff258DE5;
                     themeAccent.myMessagesGradientAccentColor1 = 0xff4272DF;
                     themeAccent.myMessagesGradientAccentColor2 = 0xff8146D7;
@@ -1972,6 +1976,11 @@ public class Theme {
     private static ThemeInfo currentTheme;
     private static ThemeInfo currentNightTheme;
     private static ThemeInfo currentDayTheme;
+
+    /** safegram: day mode always means the MD3 light theme. */
+    public static void setCurrentDayTheme(ThemeInfo theme) {
+        currentDayTheme = md3(theme);
+    }
     private static ThemeInfo defaultTheme;
     private static ThemeInfo previousTheme;
     private static boolean changingWallpaper;
@@ -3770,18 +3779,19 @@ public class Theme {
         themeInfo.previewInColor = 0xffebeef4;
         themeInfo.previewOutColor = 0xff7cb2fe;
         themeInfo.sortIndex = 2;
+        // safegram: Material 3 light — one accent from the dynamic palette, plain surface background, no pattern
         themeInfo.setAccentColorOptions(
-                new int[]    { 0xFF56A2C9, 0xFFCC6E83, 0xFFD08E47, 0xFFCC6462, 0xFF867CD2, 0xFF4C91DF, 0xFF57B4D9, 0xFF54B169, 0xFFD9BF3F, 0xFFCC6462, 0xFFCC6E83, 0xFF9B7BD2, 0xFFD79144, 0xFF7B88AB },
-                new int[]    { 0xFF6580DC, 0xFF6C6DD2, 0xFFCB5481, 0xFFC34A4A, 0xFF5C8EDF, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
-                new int[]    { 0xFF3EC1D6, 0xFFC86994, 0xFFDBA12F, 0xFFD08E3B, 0xFF51B5CB, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
-                new int[]    { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
-                new int[]    { 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000 },
-                null,
-                null,
-                new int[]    {          9,         10,         11,         12,         13,          0,          1,          2,          3,          4,          5,          6,          7,          8 },
-                new String[] {         "",         "",         "",         "",         "",         "",         "",         "",         "",         "",         "",         "",         "",         "" },
-                new int[]    {          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0 },
-                new int[]    {          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0,          0 }
+                new int[]    { org.telegram.messenger.mod.Md3Palette.role(false, org.telegram.messenger.mod.Md3Palette.ROLE_PRIMARY) },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { org.telegram.messenger.mod.Md3Palette.role(false, org.telegram.messenger.mod.Md3Palette.ROLE_SURFACE) },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0 },
+                new String[] { "" },
+                new int[]    { 0 },
+                new int[]    { 0 }
                 );
         sortAccents(themeInfo);
         themes.add(themeInfo);
@@ -3794,18 +3804,19 @@ public class Theme {
         themeInfo.previewInColor = 0xff747A84;
         themeInfo.previewOutColor = 0xff75A2E6;
         themeInfo.sortIndex = 4;
+        // safegram: Material 3 — one accent from the dynamic palette, plain surface background, no pattern
         themeInfo.setAccentColorOptions(
-                new int[]    {                    0xFF6ABE3F,                    0xFF8D78E3,                    0xFFDE5E7E,                    0xFF5977E8,                    0xFFDBC11A,                    0xff3e88f7,                    0xff4ab5d3,                    0xff4ab841,                    0xffd95576,                    0xffe27d2b,                    0xff936cda,                    0xffd04336,                    0xffe8ae1c,                    0xff7988a3 },
-                new int[]    {                    0xFF8A5294,                    0xFFB46C1B,                    0xFFAF4F6F,                    0xFF266E8D,                    0xFF744EB7,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000 },
-                new int[]    {                    0xFF6855BB,                    0xFFA53B4A,                    0xFF62499C,                    0xFF2F919D,                    0xFF298B95,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000,                    0x00000000 },
-                new int[]    {                    0xFF16131c,                    0xFF1e1118,                    0xFF0f0b10,                    0xFF090c0c,                    0xFF071519,                    0xff0d0e17,                    0xff111b1c,                    0xff0c110c,                    0xff0e0b0d,                    0xff1d160f,                    0xff09090a,                    0xff1c1210,                    0xff1d1b18,                    0xff0e1012 },
-                new int[]    {                    0xFF201827,                    0xFF100f13,                    0xFF1b151a,                    0xFF141f22,                    0xFF0c0c0f,                    0xff090a0c,                    0xff0a0e0e,                    0xff080908,                    0xff1a1618,                    0xff13100d,                    0xff1e1a21,                    0xff0f0d0c,                    0xff0c0b08,                    0xff070707 },
-                new int[]    {                    0xFF0e0b13,                    0xFF211623,                    0xFF130e12,                    0xFF0d0f11,                    0xFF10191f,                    0xff181c28,                    0xff142121,                    0xff121812,                    0xff130e11,                    0xff1a130f,                    0xff0b0a0b,                    0xff120d0b,                    0xff15140f,                    0xff101214 },
-                new int[]    {                    0xFF1e192a,                    0xFF111016,                    0xFF21141a,                    0xFF111a1b,                    0xFF0a0d13,                    0xff0e0f12,                    0xff070c0b,                    0xff0b0d0b,                    0xff22121e,                    0xff0f0c0c,                    0xff110f17,                    0xff070606,                    0xff0c0a0a,                    0xff09090b },
-                new int[]    {                             9,                            10,                            11,                            12,                            13,                             0,                             1,                             2,                             3,                             4,                             5,                             6,                             7,                             8 },
-                new String[] { "YIxYGEALQVADAAAAA3QbEH0AowY", "9LW_RcoOSVACAAAAFTk3DTyXN-M", "O-wmAfBPSFADAAAA4zINVfD_bro", "F5oWoCs7QFACAAAAgf2bD_mg8Bw", "-Xc-np9y2VMCAAAARKr0yNNPYW0", "fqv01SQemVIBAAAApND8LDRUhRU", "F5oWoCs7QFACAAAAgf2bD_mg8Bw", "ptuUd96JSFACAAAATobI23sPpz0", "p-pXcflrmFIBAAAAvXYQk-mCwZU", "Nl8Pg2rBQVACAAAA25Lxtb8SDp0", "dhf9pceaQVACAAAAbzdVo4SCiZA", "9GcNVISdSVADAAAAUcw5BYjELW4", "9LW_RcoOSVACAAAAFTk3DTyXN-M", "dk_wwlghOFACAAAAfz9xrxi6euw" },
-                new int[]    {                            45,                           135,                             0,                           180,                             0,                             0,                             0,                             0,                             0,                             0,                             0,                             0,                             0,                             0 },
-                new int[]    {                            34,                            47,                            52,                            48,                            54,                            50,                            37,                            56,                            48,                            49,                            40,                            64,                            38,                            48 }
+                new int[]    { org.telegram.messenger.mod.Md3Palette.role(true, org.telegram.messenger.mod.Md3Palette.ROLE_PRIMARY) },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { org.telegram.messenger.mod.Md3Palette.role(true, org.telegram.messenger.mod.Md3Palette.ROLE_SURFACE) },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0x00000000 },
+                new int[]    { 0 },
+                new String[] { "" },
+                new int[]    { 0 },
+                new int[]    { 0 }
                 );
         sortAccents(themeInfo);
         themes.add(themeInfo);
@@ -4051,6 +4062,13 @@ public class Theme {
             }
 
             selectedAutoNightType = preferences.getInt("selectedAutoNightType", Build.VERSION.SDK_INT >= 29 ? AUTO_NIGHT_TYPE_SYSTEM : AUTO_NIGHT_TYPE_NONE);
+            if (preferences.getInt("safegramAutoNight", 0) < 1) {
+                // safegram: follow the system light/dark mode by default, once; the user's later choice is kept
+                if (Build.VERSION.SDK_INT >= 29) {
+                    selectedAutoNightType = AUTO_NIGHT_TYPE_SYSTEM;
+                }
+                preferences.edit().putInt("safegramAutoNight", 1).putInt("selectedAutoNightType", selectedAutoNightType).commit();
+            }
             autoNightScheduleByLocation = preferences.getBoolean("autoNightScheduleByLocation", false);
             autoNightBrighnessThreshold = preferences.getFloat("autoNightBrighnessThreshold", 0.25f);
             autoNightDayStartTime = preferences.getInt("autoNightDayStartTime", 22 * 60);
@@ -4078,7 +4096,9 @@ public class Theme {
         if (applyingTheme == null) {
             applyingTheme = defaultTheme;
         } else {
-            currentDayTheme = applyingTheme;
+            // safegram: the day theme is always MD3 light
+            ThemeInfo day = md3(applyingTheme);
+            currentDayTheme = day != null && !day.isDark() ? day : themesDict.get("Day") != null ? themesDict.get("Day") : applyingTheme;
         }
 
         if (preferences.contains("overrideThemeWallpaper") || preferences.contains("selectedBackground2")) {
@@ -4553,6 +4573,10 @@ public class Theme {
     }
 
     public static Drawable createSimpleSelectorRoundRectDrawable(int rad, int defaultColor, int pressedColor, int maskColor) {
+        // safegram: MD3 buttons are pills (20dp covers the 40dp button; taller blocks only get rounder corners)
+        if (rad >= AndroidUtilities.dp(6) && rad < AndroidUtilities.dp(20) && org.telegram.messenger.mod.ModTheme.isMd3()) {
+            rad = AndroidUtilities.dp(20);
+        }
         return createSimpleSelectorRoundRectDrawable(rad, rad, rad, rad, defaultColor, pressedColor, maskColor);
     }
 
@@ -5047,6 +5071,10 @@ public class Theme {
         }
 
         private static float[] calcRadii(float ...radii) {
+            // safegram: MD3 buttons are pills (20dp covers the 40dp button; taller blocks only get rounder corners)
+            if (radii.length == 1 && radii[0] >= 6 && radii[0] < 20 && org.telegram.messenger.mod.ModTheme.isMd3()) {
+                radii = new float[] { 20 };
+            }
             if (radii.length == 0) {
                 return new float[] { 0, 0, 0, 0, 0, 0, 0, 0 };
             } else if (radii.length == 1) {
@@ -5411,6 +5439,18 @@ public class Theme {
         return themesDict.get(key);
     }
 
+    /**
+     * safegram: the MD3 themes are the only ones. Any other theme (stock Blue / Dark Blue / Arctic, custom or
+     * cloud themes) is replaced by MD3 light ("Day") or MD3 dark ("Night") of the same darkness.
+     */
+    public static ThemeInfo md3(ThemeInfo themeInfo) {
+        if (themeInfo == null || "Day".equals(themeInfo.name) || "Night".equals(themeInfo.name)) {
+            return themeInfo;
+        }
+        ThemeInfo md3 = themesDict.get(themeInfo.isDark() ? "Night" : "Day");
+        return md3 != null ? md3 : themeInfo;
+    }
+
     public static void applyTheme(ThemeInfo themeInfo) {
         applyTheme(themeInfo, true, true, false);
     }
@@ -5431,6 +5471,7 @@ public class Theme {
     private static int applyThemeGeneration;
 
     private static void applyTheme(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme) {
+        themeInfo = md3(themeInfo);
         if (themeInfo == null) {
             return;
         }
@@ -5555,7 +5596,8 @@ public class Theme {
         }
     }
 
-    private static void applyThemeInBackground(ThemeInfo themeInfo, boolean save, boolean removeWallpaperOverride, final boolean nightTheme, Runnable onDone) {
+    private static void applyThemeInBackground(ThemeInfo requestedTheme, boolean save, boolean removeWallpaperOverride, final boolean nightTheme, Runnable onDone) {
+        final ThemeInfo themeInfo = md3(requestedTheme);
         if (themeInfo == null) {
             if (onDone != null) {
                 onDone.run();
@@ -6299,7 +6341,7 @@ public class Theme {
 
     public static void setCurrentNightTheme(ThemeInfo theme) {
         boolean apply = currentTheme == currentNightTheme;
-        currentNightTheme = theme;
+        currentNightTheme = md3(theme);
         if (apply) {
             applyDayNightThemeMaybe(true);
         }
@@ -6400,6 +6442,15 @@ public class Theme {
             return 1;
         }
         return 0;
+    }
+
+    /** safegram: what auto night mode wants now (true = dark), null when it is off or has no answer (a light sensor still waiting). */
+    public static Boolean autoNightWantsDark() {
+        if (selectedAutoNightType == AUTO_NIGHT_TYPE_NONE) {
+            return null;
+        }
+        final int target = needSwitchToTheme();
+        return target == 0 ? null : target == 2;
     }
 
     public static void setChangingWallpaper(boolean value) {
@@ -7362,6 +7413,11 @@ public class Theme {
                 }
             }
             stringMap.put(key_wallpaperFileOffset, wallpaperFileOffset);
+            if ("night.attheme".equals(assetName)) {
+                org.telegram.messenger.mod.Md3Palette.applyToNight(stringMap); // safegram: Material 3 colors
+            } else if ("day.attheme".equals(assetName)) {
+                org.telegram.messenger.mod.Md3Palette.applyToDay(stringMap);
+            }
         } catch (Throwable e) {
             FileLog.e(e);
         } finally {

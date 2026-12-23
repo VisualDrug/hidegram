@@ -286,6 +286,12 @@ public class PhotoAttachPhotoCell extends FrameLayout {
         checkBox.setDrawBackgroundAsArc(7);
         checkBox.setColor(Theme.key_chat_attachCheckBoxBackground, Theme.key_chat_attachPhotoBackground, Theme.key_chat_attachCheckBoxCheck);
         addView(checkBox, LayoutHelper.createFrame(26, 26, Gravity.LEFT | Gravity.TOP, 52, 4, 0, 0));
+        if (org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) { // safegram: a thin dark ring keeps the circle visible on a bright photo
+            final android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            ring.setStroke(AndroidUtilities.dp(2), 0x40000000);
+            checkBox.setBackground(ring);
+        }
         checkBox.setVisibility(VISIBLE);
         setFocusable(true);
 

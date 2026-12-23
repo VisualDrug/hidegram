@@ -206,7 +206,7 @@ public class LiteMode {
 
     /** Blur needs RenderEffect; below it FLAG_CHAT_BLUR is hidden in settings and always off. */
     public static boolean isBlurSupported() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+        return false; // safegram: no glass or blur anywhere, surfaces are solid MD3 colors
     }
 
     public static boolean isEnabled(int flag) {
@@ -214,9 +214,7 @@ public class LiteMode {
             // always enabled for tablets
             return true;
         }
-        if (!isBlurSupported()) {
-            flag &= ~FLAG_CHAT_BLUR;
-        }
+        flag &= ~(FLAG_CHAT_BLUR | FLAG_LIQUID_GLASS); // safegram: glass and blur are always off
         return (getValue() & preprocessFlag(flag)) > 0;
     }
 

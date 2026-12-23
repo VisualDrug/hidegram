@@ -1035,8 +1035,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                     checkDirectory(file);
                     continue;
                 }
-                if (file.equals(storiesDir)) {
-                    continue;
+                if (file.equals(storiesDir) || file.isDirectory()) {
+                    continue; // safegram: folders are not recent files (they showed as "?" items)
                 }
                 ListItem item = new ListItem();
                 item.title = file.getName();

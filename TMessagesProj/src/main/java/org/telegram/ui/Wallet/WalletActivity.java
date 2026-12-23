@@ -479,7 +479,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             };
             updateRunnables.add(currenciesLoaded);
             layoutCurrencies.run();
-            o.add(R.drawable.wallet_lock, getString(R.string.Passcode), () -> {
+            o.add(R.drawable.wallet_lock, "Account passwords", () -> {
                 o.dismiss();
                 presentFragment(PasscodeActivity.determineOpenFragment());
             })

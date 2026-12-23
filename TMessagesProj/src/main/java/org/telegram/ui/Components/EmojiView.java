@@ -809,13 +809,13 @@ public class EmojiView extends FrameLayout implements
             addView(backgroundView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, searchFieldHeight));
 
             box = new FrameLayout(context);
-            box.setBackground(Theme.createRoundRectDrawable(dp(18), glassDesign ? getGlassIconColor(0.06f) : getThemedColor(Theme.key_chat_emojiSearchBackground)));
+            box.setBackground(Theme.createRoundRectDrawable(dp(18), glassDesign && !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? getGlassIconColor(0.06f) : getThemedColor(Theme.key_chat_emojiSearchBackground)));
             box.setClipToOutline(true);
             box.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(18)));
             if (type == 2) {
-                addView(box, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.FILL, 10, 8, 10, 8));
+                addView(box, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.FILL, org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 16 : 10, 8, org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 16 : 10, 8));
             } else {
-                addView(box, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.FILL, 10, 6, 10, 8));
+                addView(box, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.FILL, org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 16 : 10, 6, org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 16 : 10, 8));
             }
 
             inputBox = new FrameLayout(context) {
@@ -1966,7 +1966,8 @@ public class EmojiView extends FrameLayout implements
         }
         emojiAdapter.processEmoji(true);
         emojiTabs.updateEmojiPacks(getEmojipacks());
-        emojiContainer.addView(emojiTabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36));
+        final int md3Side = org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider) ? 11 : 0; // safegram: the pack strip on the 16dp keyline
+        emojiContainer.addView(emojiTabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.TOP, md3Side, 0, md3Side, 0));
 
         emojiTabsShadow = new View(context);
         emojiTabsShadow.setAlpha(0.0f);
@@ -2894,8 +2895,9 @@ public class EmojiView extends FrameLayout implements
     }
 
     public void hideBottomTabContainerBackground() {
-        if (bottomTabContainerBackground != null) {
+        if (bottomTabContainerBackground != null && !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) { // safegram: MD3 keeps its filled bar
             bottomTabContainerBackground.setVisibility(View.GONE);
+            applyMd3BottomBar(false);
         }
     }
 
@@ -2927,6 +2929,31 @@ public class EmojiView extends FrameLayout implements
                 .setRadius(dp(18))
                 .setPadding(dp(6)));
         }
+
+        applyMd3BottomBar(true);
+    }
+
+    // safegram: MD3 bottom bar is one flat surface; the buttons keep their padding, only their glass is hidden
+    private void applyMd3BottomBar(boolean shown) {
+        if (bottomTabContainerBackground == null || !org.telegram.messenger.mod.ModTheme.isMd3(resourcesProvider)) {
+            return;
+        }
+        shown &= bottomTabContainerBackground.getVisibility() == View.VISIBLE;
+        if (shown) {
+            bottomTabContainerBackground.setBackground(Theme.createRoundRectDrawable(dp(20), 0, org.telegram.messenger.mod.Md3Palette.surfaceContainerHigh()));
+            // what the grids leave free below them, filled on down to the screen's edge
+            bottomTabContainerBackground.getLayoutParams().height = dp(44) + bottomInset;
+            bottomTabContainerBackground.setTranslationY(bottomInset);
+            bottomTabContainer.setClipChildren(false);
+            bottomTabContainer.setClipToPadding(false);
+            setClipChildren(false); // the 48dp container would otherwise cut its fill at its own bottom
+            bottomTabContainerBackground.requestLayout();
+        }
+        for (View button : new View[] {backspaceButton, searchButton, typeTabs, stickerSettingsButton}) {
+            if (button != null && button.getBackground() != null) {
+                button.getBackground().setAlpha(shown ? 0 : 255);
+            }
+        }
     }
 
 
@@ -2946,6 +2973,7 @@ public class EmojiView extends FrameLayout implements
             }
 
             updateBottomTabContainerPosition();
+            applyMd3BottomBar(true); // safegram: the bar's fill follows the inset
             invalidate();
         }
     }
@@ -5929,6 +5957,7 @@ public class EmojiView extends FrameLayout implements
     public void updateColors() {
         try {
             updateColorsInternal();
+            applyMd3BottomBar(true); // safegram: the line above resets the bar's background
             updateExtraColors();
         } catch (Exception e) {
             FileLog.e(e);
